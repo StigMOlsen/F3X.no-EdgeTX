@@ -624,13 +624,39 @@ end
 -- F3X-logoen: hele logoen øverst til høyre (133 x 38), symbolet på menyknappene (49 x 24)
 L.LOGO_W, L.ICON_W = 133, 49
 
+-- TX-batteri i topplinjen, til venstre for logoen med god avstand: spenning og et
+-- batterisymbol fylt etter nivået mellom battMin og battMax (radioinnstillingene).
+-- Rødt under varselgrensen (battWarn). Gir venstre kant, eller right uendret uten måling.
+local battCfg
+function L.txBatt(right)
+  local v = getValue("tx-voltage")
+  if not v or v <= 0 then return right end
+  if not battCfg then
+    local g = getGeneralSettings and getGeneralSettings() or {}
+    battCfg = { min = g.battMin or 6.6, max = g.battMax or 8.4, warn = g.battWarn or 6.8 }
+    if battCfg.max <= battCfg.min then battCfg.max = battCfg.min + 1 end
+  end
+  local frac = math.max(0, math.min(1, (v - battCfg.min) / (battCfg.max - battCfg.min)))
+  local low = v <= battCfg.warn
+  local bw, bh, y = 30, 16, 17
+  local bx = right - bw - 4
+  lcd.drawRectangle(bx, y, bw, bh, L.C.headText)
+  lcd.drawFilledRectangle(bx + bw, y + 4, 3, bh - 8, L.C.headText)
+  local fw = math.floor((bw - 4) * frac + 0.5)
+  if fw > 0 then lcd.drawFilledRectangle(bx + 2, y + 2, fw, bh - 4, low and L.C.warn or L.C.headText) end
+  local t = string.format("%.1fV", v)
+  lcd.drawText(bx - 8, 13, t, RIGHT + L.C.headText)
+  return bx - 8 - L.textSize(t, 0)
+end
+
 function L.header(title, sub)
   lcd.drawFilledRectangle(0, 0, L.W, 50, L.C.head)
   lcd.drawText(15, 7, title, MIDSIZE + L.C.headText)
   L.image("f3x_head.png", L.W - 12 - L.LOGO_W, 6)
+  local bl = L.txBatt(L.W - 12 - L.LOGO_W - 28)
   if sub then
     -- mindre skrift hvis teksten ellers når inn i tittelen
-    local right = L.W - 26 - L.LOGO_W
+    local right = bl < L.W - 40 - L.LOGO_W and bl - 24 or L.W - 26 - L.LOGO_W
     local free = right - 30 - L.textSize(title, MIDSIZE)
     if L.textSize(sub, 0) <= free then lcd.drawText(right, 13, sub, RIGHT + L.C.headText)
     else lcd.drawText(right, 16, sub, SMLSIZE + RIGHT + L.C.headText) end
