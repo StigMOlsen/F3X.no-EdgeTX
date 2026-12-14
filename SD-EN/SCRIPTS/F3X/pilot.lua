@@ -94,6 +94,18 @@ return function(L, STD)
     return name
   end
 
+  -- Normal (FM0) har ingen egen bryter: den er på når ingen annen flymodus er på.
+  -- Deler Termikk og Speed en 3-pos bryter (OPP/NED), er Normal midtstillingen.
+  function P.normalDesc(p)
+    local t, sp = p.thermal, p.speed
+    if t and sp and t.ctrl and t.ctrl == sp.ctrl and t.pos and sp.pos and t.pos ~= 0 and sp.pos ~= 0
+        and t.pos ~= sp.pos then
+      local c = L.ctrl(t.ctrl)
+      if c and c.type == "3pos" then return c.label .. " " .. L.POS[0] end
+    end
+    return "no other flight mode on"
+  end
+
   -- Returnerer navnet på funksjonen som allerede bruker kontrollen, eller nil.
   -- Flymoduser kan dele bryter, men ikke posisjon. Funksjoner som bare brukes i
   -- veiviseren (wizard) kan dele med alt unntatt justeringspotten.
@@ -464,7 +476,7 @@ return function(L, STD)
         if fr then s.bars[#s.bars + 1] = { bx, by, fr } end
       end
       local y = 58 + half * 42 + 4
-      L.text(15, y, "Normal (FM0): active when no other flight mode is on.", SMLSIZE, L.C.dim)
+      L.text(15, y, "Normal (FM0): " .. P.normalDesc(prof) .. "  (active when no other flight mode is on)", SMLSIZE, L.C.dim)
       local w = P.warnings(prof)
       if w[1] then L.text(15, y + 22, "! " .. w[1], SMLSIZE, L.C.warn) end
       L.btnRow(list, {
@@ -517,6 +529,7 @@ return function(L, STD)
           local row = (i <= 7) and (i - 1) or (i - 8)
           L.text(30 + col * 390, y + row * 34, f.label .. ": " .. P.describe(f, p[f.key]), 0)
         end
+        L.text(30, y + 7 * 34, "Normal (FM0): " .. P.normalDesc(p), 0)
         items = {
           { "Back", function() L.pop() end },
           { "Change one item", function() L.push(P.overviewScreen(p, done)) end },
