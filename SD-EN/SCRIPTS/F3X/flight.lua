@@ -645,7 +645,7 @@ return function(L, STD)
       -- Innstillinger kan bare endres før flygingen, nullstilling krever to trykk
       local idle = not st.started
       L.btnRow(list, {
-        { "Flight time " .. cfg.flightMin .. " min", function()
+        { cfg.flightMin .. " min", function()   -- bare tiden (10 / 15 min)
             cfg.flightMin = nextIn(V.flightChoices, cfg.flightMin); L.save(CFG, cfg)
           end, { enabled = idle, primary = false } },
         { "Motor " .. cfg.motorSec .. " s", function()
