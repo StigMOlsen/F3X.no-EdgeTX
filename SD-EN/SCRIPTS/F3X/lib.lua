@@ -768,12 +768,13 @@ local function drawBtn(b, focused)
     L.image("f3x_btn.png", tx, b.y + math.floor((b.h - 24) / 2))
     tx = tx + L.ICON_W + 10
   end
+  local dt = lcd.drawBtnText or lcd.drawText   -- større knappetekst på GX15 (scale.lua)
   if b.left then
-    lcd.drawText(tx, ty, b.text, fc)
+    dt(tx, ty, b.text, fc)
   else
-    lcd.drawText(b.x + math.floor(b.w / 2), ty, b.text, CENTER + fc)
+    dt(b.x + math.floor(b.w / 2), ty, b.text, CENTER + fc)
   end
-  if b.right then lcd.drawText(b.x + b.w - 10, ty, b.right, RIGHT + (b.warn and L.C.warn or fc)) end
+  if b.right then dt(b.x + b.w - 10, ty, b.right, RIGHT + (b.warn and L.C.warn or fc)) end
 end
 
 local function nextEnabled(list, i, dir)

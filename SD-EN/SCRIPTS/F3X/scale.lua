@@ -35,6 +35,15 @@ return function(sx, sy)
 
   function S.drawText(x, y, t, f) real.drawText(X(x), Y(y), t, font(f)) end
 
+  -- Tekst i knappene: på skjermer med høyde over 288 px (GX15 480 x 320) er det plass
+  -- i høyden til standardfonten (ca. 20 % høyere enn XS), så den beholdes der.
+  local BTN_STD = sy >= 0.6
+  function S.drawBtnText(x, y, t, f)
+    f = f or 0
+    if BTN_STD and floor((f % 0x1000) / 0x100) == 0 then real.drawText(X(x), Y(y), t, f)
+    else real.drawText(X(x), Y(y), t, font(f)) end
+  end
+
   function S.drawFilledRectangle(x, y, w, h, ...)
     local a, b, c, d = box(x, y, w, h)
     real.drawFilledRectangle(a, b, c, d, ...)
