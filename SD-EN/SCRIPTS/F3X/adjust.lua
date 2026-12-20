@@ -1015,7 +1015,7 @@ return function(L, STD, W, S)
 
     -- Listen ruller: VIS rader om gangen med større skrift. Rullehjulet blar videre når det når
     -- første eller siste synlige rad, og fingeren kan dra listen opp og ned.
-    local VIS, ROW, LW = 6, 56, 510
+    local VIS, ROW, LW, BAR = 6, 56, 486, 22   -- BAR: bredden på rullefeltet til høyre for listen
     s.top = 0
     local function enabled(i)
       local it = items[i]
@@ -1047,8 +1047,27 @@ return function(L, STD, W, S)
         if cur == nil and dir == 1 then s.top = 0 end
         show(j)
         return true
-      elseif e == EVT_TOUCH_SLIDE and touch and touch.x and touch.x < 20 + LW and touch.slideY then
+      end
+      -- Fingeren i listen (eller på rullefeltet): et trykk velger raden først når fingeren slippes
+      -- uten å ha flyttet seg, så listen kan dras uten at raden under fingeren åpnes.
+      local inList = touch and touch.x and touch.y and touch.x < 20 + LW + 8 + BAR + 6
+        and touch.y >= 50 and touch.y < 56 + VIS * ROW
+      local function barTo(y)   -- på rullefeltet følger listen fingeren
+        local h = VIS * ROW - 8
+        s.top = math.floor((y - 56) * (#items - VIS) / h + 0.5)
+        clampTop()
+      end
+      if e == EVT_TOUCH_FIRST then
+        s.drag, s.moved, s.held = 0, 0, inList
+        s.onBar = inList and touch.x >= 20 + LW and #items > VIS
+        if s.onBar then barTo(touch.y) end
+        return inList and true or false
+      elseif e == EVT_TOUCH_SLIDE and s.held and s.onBar and touch and touch.y then
+        barTo(touch.y)
+        return true
+      elseif e == EVT_TOUCH_SLIDE and s.held and touch and touch.slideY then
         s.drag = (s.drag or 0) + touch.slideY
+        s.moved = (s.moved or 0) + math.abs(touch.slideY)
         local rows = math.floor(math.abs(s.drag) / ROW)
         if rows > 0 then
           s.top = s.top + (s.drag < 0 and rows or -rows)   -- fingeren opp = lenger ned i listen
@@ -1056,8 +1075,14 @@ return function(L, STD, W, S)
           clampTop()
         end
         return true
-      elseif e == EVT_TOUCH_BREAK or e == EVT_TOUCH_FIRST then
-        s.drag = 0
+      elseif (e == EVT_TOUCH_TAP or e == EVT_TOUCH_BREAK) and s.held then
+        s.held = false   -- TAP og BREAK kan komme for samme trykk: bare den første teller
+        if (s.moved or 0) < 15 and inList and touch.x < 20 + LW then
+          local list = L.buttons(s)
+          local i = L.touchHit(list, touch.x, touch.y)
+          if i and list[i].enabled and not list[i].hidden then s.focus = i; list[i].fn() end
+        end
+        return true
       end
       return false
     end
@@ -1087,8 +1112,8 @@ return function(L, STD, W, S)
         local h = VIS * ROW - 8
         local bh = math.max(30, math.floor(h * VIS / #items))
         local by = 56 + math.floor((h - bh) * s.top / (#items - VIS))
-        lcd.drawFilledRectangle(20 + LW + 4, 56, 6, h, L.C.off)
-        lcd.drawFilledRectangle(20 + LW + 4, by, 6, bh, L.C.act)
+        lcd.drawFilledRectangle(20 + LW + 8, 56, BAR, h, L.C.off)
+        lcd.drawFilledRectangle(20 + LW + 8, by, BAR, bh, L.C.act)
       end
       if lock then
         L.text(550, 214, "Locked after motor:", SMLSIZE, L.C.warn)
