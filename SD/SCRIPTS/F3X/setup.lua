@@ -24,13 +24,16 @@ return function(L, STD, W)
   local ELEVON = { ailL = { { "ail", -1 }, { "ele", -1 } }, ailR = { { "ail", 1 }, { "ele", -1 } } }
   local function isWing(cfg) return cfg ~= nil and cfg.tail == "W" end
   S.isWing = isWing
-  -- Motoren styres av Throttle-stikka (valgt per modell i steg 0). Da er motorbryteren en
+  -- Motoren styres av Throttle-stikka (valgt i pilotoppsettet, eller per modell i steg 0). Da er motorbryteren en
   -- sikkerhetsbryter, og stikka kan ikke være butterfly samtidig.
-  local function motorStick(cfg) return cfg ~= nil and cfg.motor == true and cfg.motorCtl == "stick" end
+  local function motorStick(cfg, prof)
+    if not (cfg and cfg.motor) then return false end
+    return cfg.motorCtl == "stick" or (prof ~= nil and prof.motor_pwr ~= nil and prof.motor_pwr.ctrl == "thr")
+  end
   S.motorStick = motorStick
   -- Butterfly-kontrollen når modellen bruker butterfly, ellers nil
   function S.crowCtrl(cfg, prof)
-    if isWing(cfg) or motorStick(cfg) then return nil end
+    if isWing(cfg) or motorStick(cfg, prof) then return nil end
     local c = prof and prof.crow and L.ctrl(prof.crow.ctrl)
     return c and c.id and c or nil
   end
@@ -262,7 +265,7 @@ return function(L, STD, W)
     -- Flyvende vinge har ikke butterfly: Landing (auto) ville fulgt en stikke uten funksjon og
     -- sperret motoren. Der finnes Landing bare på egen bryter.
     if cfg.landing and prof.landing and not prof.landing.none and not (prof.landing.auto
-        and (isWing(cfg) or motorStick(cfg) or not (prof.crow and prof.crow.ctrl))) then list[#list + 1] = 1 end
+        and (isWing(cfg) or motorStick(cfg, prof) or not (prof.crow and prof.crow.ctrl))) then list[#list + 1] = 1 end
     if cfg.launch and has("launch") then list[#list + 1] = 2 end
     if cfg.speed and has("speed") then list[#list + 1] = 3 end
     if cfg.thermal and has("thermal") then list[#list + 1] = 4 end
@@ -273,7 +276,7 @@ return function(L, STD, W)
   function S.motorFMs(cfg, prof)
     local on = prof.motor_on
     if not (cfg.motor and on and on.ctrl and on.pos ~= nil) then return {} end
-    if motorStick(cfg) then return { 5 } end
+    if motorStick(cfg, prof) then return { 5 } end
     local pw = prof.motor_pwr and L.ctrl(prof.motor_pwr.ctrl)
     if pw and pw.type == "3pos" then return { 5, 6, 7 } end
     return { 5 }
@@ -388,11 +391,11 @@ return function(L, STD, W)
     if cfg.motor then
       local y = {}
       for i, lv in ipairs(a.motor) do y[i] = -100 + 2 * lv end   -- -100 = motor av
-      if motorStick(cfg) then   -- stikka nede = av, oppe = maks, rett linje
+      if motorStick(cfg, prof) then   -- stikka nede = av, oppe = maks, rett linje
         local m = a.stickMax or 100
         y = { -100, -100 + m, -100 + 2 * m }
       end
-      d[C.motor] = curveDef("Mot", y, nil, not motorStick(cfg) and prof.motor_pwr and prof.motor_pwr.rev)
+      d[C.motor] = curveDef("Mot", y, nil, not motorStick(cfg, prof) and prof.motor_pwr and prof.motor_pwr.rev)
     end
     return d
   end
@@ -469,7 +472,11 @@ return function(L, STD, W)
     end
 
     local crowC = prof.crow and L.ctrl(prof.crow.ctrl)
-    local stick = motorStick(cfg)
+    local stick = motorStick(cfg, prof)
+    if stick then
+      p.stick = true
+      note("Motor på Throttle-stikka, helt nede = av. Motor på er sikkerhetsbryter.")
+    end
     local crowId = not stick and crowC and crowC.id or nil
     if not crowId and not isWing(cfg) and not stick and prof.crow and prof.crow.ctrl then err("Fant ikke butterfly-kontrollen. Crow og Landing utelatt.") end
     local camC = prof.camber and prof.camber.ctrl and L.ctrl(prof.camber.ctrl)
@@ -913,6 +920,15 @@ return function(L, STD, W)
   function S.write(p, st)
     local rep, bad = {}, 0
     local function fail(t) rep[#rep + 1] = "! " .. t; bad = bad + 1 end
+    -- Hvordan modellen er skrevet (flyskjermen). Ny motorstyring: failsafe må settes og testes på nytt
+    local function stickState()
+      local was = st.motStick == true or (st.cfg ~= nil and st.cfg.motorCtl == "stick")
+      if was ~= (p.stick == true) then
+        if st.check then st.check.failsafe, st.check.swwarn = nil, nil end
+        st.fsSaved = nil
+      end
+      st.motStick = p.stick
+    end
     local owned = ownedChannels(st, p)
     local oldCh, oldAux = st.ownedCh or {}, st.auxCh
     st.ownedCh = {}
@@ -931,6 +947,7 @@ return function(L, STD, W)
       return rep, bad, 0
     end
 
+    stickState()
     for idx, c in pairs(p.curves) do
       local ok, r = pcall(model.setCurve, idx, c)
       if not ok or (r ~= nil and r ~= 0) then fail("Kurve " .. (idx + 1) .. " " .. c.name .. ": " .. tostring(r)) end

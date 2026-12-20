@@ -378,7 +378,7 @@ return function(L, STD)
     local st = {}
     -- Throttle-stikka styrer motoren (vanlig motorfly): motortiden telles opp, uten nedtelling og utrop
     local ms = L.load(L.modelKey())
-    local stick = ms and ms.cfg and ms.cfg.motor and ms.cfg.motorCtl == "stick"
+    local stick = ms and ms.cfg and ms.cfg.motor and (ms.motStick or ms.cfg.motorCtl == "stick")
     local thrC = stick and L.ctrl("thr")
     -- «motor»-varselet med full lyd: den logiske bryteren i modellen slår på full lyd (setup.lua)
     local function nagLoud(on)

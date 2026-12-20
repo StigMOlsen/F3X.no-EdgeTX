@@ -155,7 +155,7 @@ return function(L, STD)
 
   local function accepts(f, c)
     for _, t in ipairs(f.accept or {}) do
-      if t == c.type then return true end
+      if t == c.type then return f.key ~= "motor_pwr" or t ~= "stick" or c.key == "thr" end
     end
     return false
   end
@@ -208,10 +208,20 @@ return function(L, STD)
     return nil
   end
 
+  -- Throttle-stikka som motorkraft: stikka kan ikke være butterfly samtidig
+  local function thrMotor(p) return p.motor_pwr ~= nil and p.motor_pwr.ctrl == "thr" end
+  local function takesCrow(p, f, a)
+    return f.key == "motor_pwr" and a ~= nil and a.ctrl == "thr" and p.crow ~= nil and p.crow.ctrl == "thr"
+  end
+
   -- Flymoduser på ulike brytere kan være på samtidig: lavest FM-nummer vinner
   function P.warnings(p)
     local w = {}
-    if not (p.test and p.test.ctrl) then w[1] = "Trainer/test switch is missing: the wizard needs it in step 1" end
+    if thrMotor(p) and not (p.motor_on and p.motor_on.ctrl) then
+      w[1] = "Motor on is missing: choose a safety switch, or the motor will not run"
+    end
+    if not (p.test and p.test.ctrl) then w[#w + 1] = "Trainer/test switch is missing: the wizard needs it in step 1" end
+    if thrMotor(p) and p.crow and p.crow.ctrl then w[#w + 1] = "Butterfly is not used when Throttle controls the motor" end
     local fms = { "landing", "launch", "speed", "thermal" }
     for i = 1, #fms do
       for j = i + 1, #fms do
@@ -281,10 +291,12 @@ return function(L, STD)
         return
       end
       local c = P.conflict(prof, f, s.cur)
-      if c then
+      local take = takesCrow(prof, f, s.cur)
+      if c and not take then
         L.toast("Already used for " .. c, true)
         return
       end
+      if take then prof.crow = { none = true }; L.toast("Butterfly is set to Not used") end
       prof[f.key] = L.copy(s.cur)
       if single or s.idx >= #P.FUNCS then
         finish()
@@ -325,7 +337,8 @@ return function(L, STD)
       if s.det and f.kind == "pos" then s.cur.pos = L.pos(L.value(s.det)) end
       if s.det then
         local c = P.conflict(prof, f, s.cur)
-        if c then s.warn = s.det.label .. " is already used for " .. c end
+        if c and takesCrow(prof, f, s.cur) then s.warn = "Butterfly will be set to Not used"
+        elseif c then s.warn = s.det.label .. " is already used for " .. c end
       end
     end
 
@@ -406,7 +419,10 @@ return function(L, STD)
             local pct = L.round(v / 10.24)
             local e = s.cur and endName(f, s.cur, v)
             L.text(x, 235, "Now: " .. pct .. " %" .. (e and ("  = " .. e) or ""), MIDSIZE)
-            if f.ends then
+            if f.key == "motor_pwr" and c.key == "thr" then
+              L.text(x, 265, "Stick fully down = motor off.", SMLSIZE, L.C.dim)
+              L.text(x, 288, "Motor on becomes a safety switch.", SMLSIZE, L.C.dim)
+            elseif f.ends then
               L.text(x, 280, "Check that the ends are right. If not: Reverse.", SMLSIZE, L.C.dim)
             end
           end
@@ -440,7 +456,7 @@ return function(L, STD)
       end
       if f.kind == "axis" then
         items[#items + 1] = { "Reverse", function() s.cur.rev = not s.cur.rev end,
-          { enabled = s.cur ~= nil and s.cur.ctrl ~= nil } }
+          { enabled = s.cur ~= nil and s.cur.ctrl ~= nil and not (f.key == "motor_pwr" and s.cur.ctrl == "thr") } }
       end
       items[#items + 1] = { (single or s.idx == #P.FUNCS) and "Done" or "Next", commit }
       L.btnRow(list, items)

@@ -50,7 +50,7 @@ return {
     { key = "motor_on", label = "Motor on", kind = "pos", optional = true,
       accept = { "3pos", "2pos" }, default = { ctrl = "sd", pos = 1 } },
     { key = "motor_pwr", label = "Motor power", kind = "axis", optional = true,
-      accept = { "3pos", "pot", "slider" }, ends = { "Low", "Full" },
+      accept = { "3pos", "pot", "slider", "stick" }, ends = { "Low", "Full" },   -- stikke: bare Throttle
       default = { ctrl = "sg", rev = false } },
     { key = "test", label = "Trainer/test switch", kind = "ctrl",
       accept = { "mom", "2pos" }, default = { ctrl = "sh" } },

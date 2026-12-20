@@ -775,7 +775,7 @@ return function(L, STD, W, S)
       local pw = prof.motor_pwr and L.ctrl(prof.motor_pwr.ctrl)
       local list = {}
       local warn = "HOLD THE MODEL. Keep clear of the propeller."
-      local stick = S.motorStick(st.cfg)
+      local stick = S.motorStick(st.cfg, prof)
       if stick then
         list[1] = {
           label = "Motor max", min = 20, max = 100, span = 40,
@@ -1263,6 +1263,7 @@ return function(L, STD, W, S)
     function s:enter()
       s.st = W.state()
       s.st.check = s.st.check or {}
+      s.prof = W.profile()
     end
 
     local function tele(name)
@@ -1277,7 +1278,7 @@ return function(L, STD, W, S)
       for i, c in ipairs(A.CHECKS) do
         local on = s.st.check[c[1]]
         L.btn(list, 20, 56 + (i - 1) * 35, 520, 32, (on and "[x]  " or "[ ]  ") ..
-          (c[1] == "swwarn" and S.motorStick(s.st.cfg) and "Throttle warning on, motor switch Off at start" or c[2]), function()
+          (c[1] == "swwarn" and S.motorStick(s.st.cfg, s.prof) and "Throttle warning on, motor switch Off at start" or c[2]), function()
           s.st.check[c[1]] = not s.st.check[c[1]] or nil
           W.saveState()
         end, { left = true, color = on and L.C.off or nil })

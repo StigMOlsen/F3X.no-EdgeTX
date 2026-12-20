@@ -50,7 +50,7 @@ return {
     { key = "motor_on", label = "Motor på", kind = "pos", optional = true,
       accept = { "3pos", "2pos" }, default = { ctrl = "sd", pos = 1 } },
     { key = "motor_pwr", label = "Motorkraft", kind = "axis", optional = true,
-      accept = { "3pos", "pot", "slider" }, ends = { "Liten", "Full" },
+      accept = { "3pos", "pot", "slider", "stick" }, ends = { "Liten", "Full" },   -- stikke: bare Throttle
       default = { ctrl = "sg", rev = false } },
     { key = "test", label = "Lære-/testbryter", kind = "ctrl",
       accept = { "mom", "2pos" }, default = { ctrl = "sh" } },

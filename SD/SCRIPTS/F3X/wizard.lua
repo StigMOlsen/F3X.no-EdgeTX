@@ -341,10 +341,13 @@ return function(L, STD, P)
     function s:enter()
       s.cfg = L.copy(st.cfg or STD.cfg)
       s.ch = L.copy(st.ch)
+      local prof = loadProfile()
+      s.thr = prof and prof.motor_pwr and prof.motor_pwr.ctrl == "thr"   -- valgt av piloten
       if s.cfg.camberMode == nil then s.cfg.camberMode = STD.cfg.camberMode end
     end
 
     local function cycle(o)
+      if o.key == "motorCtl" and s.thr then L.toast("Throttle er valgt i pilotoppsettet"); return end
       local cur = s.cfg[o.key]
       local i = 1
       for k, v in ipairs(o.values) do if v == cur then i = k end end
@@ -405,7 +408,7 @@ return function(L, STD, P)
       for i, o in ipairs(rows) do
         -- 40 px per rad: luft mellom nederste rad og knapperaden, så de er lette å treffe
         L.btn(list, 20, 56 + (i - 1) * (#rows > 8 and 39 or 40), 470, #rows > 8 and 35 or 36, o.label, function() cycle(o) end,
-          { left = true, right = o.text(s.cfg[o.key]) })
+          { left = true, right = o.text((o.key == "motorCtl" and s.thr) and "stick" or s.cfg[o.key]) })
       end
       W.plane(s.cfg, { x = 505, y = 70, w = 285 })
       L.text(505, 310, "Trykk på en rad for å endre.", SMLSIZE, L.C.dim)
