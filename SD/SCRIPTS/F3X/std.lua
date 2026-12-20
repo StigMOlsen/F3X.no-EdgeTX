@@ -132,6 +132,7 @@ return {
     fade = 5,           -- tideler sekund, myk overgang mellom flymoduser (F1). Standard for alle
     fadeMax = 30,       -- FM; Normal, Speed, Termikk og Motor stilles i meny 6 (0-3 s, Jo Grini)
     logInterval = 2,    -- tideler sekund, logging til SD-kortet (S6)
+    alarmHold = 30, lostHold = 50,   -- 0,1 s: full lyd så lenge etter at alarmen startet
     lqWarn = 50,        -- % RQly: varsel om svakt signal (S2)
     rxbtWarn = 45,      -- RxBt i sensorens enhet (4,5 V hvis 1 desimal): varsel (S2)
     -- Flyskjerm (bestemt 2026-10-28): flytid nedtelling 10 eller 15 min, motortid og
@@ -190,6 +191,10 @@ return {
          trainer = 13,                               -- trener: lærerbryter OG elevsignal (Trn)
          -- Flysperre (Stig 2026-11-09): settes når motorbryteren er på, nullstilles når aileron-
          -- og høyderorsstikka har vært i ro (innenfor quietPct) i quietSec med motorbryteren av
-         ailAct = 14, eleAct = 15, quiet = 16, flyLock = 17 },
+         ailAct = 14, eleAct = 15, quiet = 16, flyLock = 17,
+         -- Alarmer med full lyd (Stig 2026-12-20), bare på modeller med st.loud: telemetri mistet,
+         -- hold etter signal/RX-spenning, lavt radiobatteri, «motor»-varselet i flyskjermen
+         lostTele = 18, alarmHold = 19, txBat = 20, motorNag = 21 },
+  loudFirst = 18,   -- bryterne herfra røres ikke på modeller uten st.loud
   maxMixes = 64,
 }

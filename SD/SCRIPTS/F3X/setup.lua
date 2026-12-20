@@ -773,6 +773,7 @@ return function(L, STD, W)
     end
     local vol = prof.volume and prof.volume.ctrl and L.ctrl(prof.volume.ctrl)
     if vol and vol.id and ON then sf({ switch = ON, func = FUNC_VOLUME, value = vol.id, label = "Volum: " .. vol.label }) end
+    local volAt = #p.sfs
     local va = prof.vario
     if va and va.ctrl and va.pos then
       local s = L.switchIndex(va.ctrl, va.pos)
@@ -817,6 +818,40 @@ return function(L, STD, W)
         sf({ switch = bt_s, func = FUNC_PLAY_TRACK, name = "batlav", repetition = 10, label = "Utrop: Batteri" })
       end
       if not lq and not bt then note("Fant ingen telemetri (RQly/RxBt): alarmer utelatt.") end
+    end
+
+    -- Alarmer har full lyd uansett volumpot: en volumfunksjon med MAX rett etter poten (den siste
+    -- aktive gjelder). st.loud settes når brukeren selv skriver modellen (5 eller «Legg inn alarmer»),
+    -- så modeller fra før endres ikke av en automatisk skriving.
+    if st.loud and vol and vol.id and ON and MAX then
+      local n = 0
+      local function loud(i)
+        local s = sw(i)
+        if not s then return end
+        n = n + 1
+        table.insert(p.sfs, volAt + n, { switch = s, func = FUNC_VOLUME, value = MAX, label = "Full lyd: " .. p.ls[i].label })
+      end
+      local a, b = p.ls[LS.lq] and LS.lq, p.ls[LS.rxbt] and LS.rxbt
+      if a then loud(a) end
+      if b then loud(b) end
+      if a or b then   -- alarmen snakkes ferdig selv om signalet er tilbake med en gang
+        p.ls[LS.alarmHold] = { func = LS_FUNC_OR, v1 = sw(a or b), v2 = sw(b or a), duration = V.alarmHold, label = "Alarm" }
+        loud(LS.alarmHold)
+      end
+      local tele = L.swIndex("Tele")
+      if tele and LS_FUNC_EDGE then   -- v2 = -129 er 0,0 s i EdgeTX: slår til når telemetrien blir borte
+        p.ls[LS.lostTele] = { func = LS_FUNC_EDGE, v1 = tele, v2 = -129, v3 = 0, duration = V.lostHold, label = "Telemetri mistet" }
+        loud(LS.lostTele)
+      end
+      local tx, gs = src({ "tx-voltage" }), getGeneralSettings and getGeneralSettings()
+      if tx and gs and gs.battWarn then   -- 0,1 V, samme grense som radioens egen alarm
+        p.ls[LS.txBat] = { func = LS_FUNC_VNEG, v1 = tx, v2 = L.round(gs.battWarn * 10) + 1, label = "Radiobatteri lavt" }
+        loud(LS.txBat)
+      end
+      if motorOk and not stick and setStickySwitch then   -- settes av flyskjermen, nullstilles av motorbryteren
+        p.ls[LS.motorNag] = { func = LS_FUNC_STICKY, v1 = 0, v2 = -l2, label = "Motor over tiden" }
+        loud(LS.motorNag)
+      end
     end
 
     -- Timere: flytid fra første motorstart, motortid mens motoren går. Uten pip og stemme:
@@ -937,10 +972,11 @@ return function(L, STD, W)
     -- Logiske brytere (felt som utelates nullstilles av EdgeTX, så alle tas med)
     for _, i in pairs(LS) do
       local t = p.ls[i]
-      local v = t and { func = t.func, v1 = t.v1, v2 = t.v2, v3 = 0, ["and"] = t["and"] or 0, delay = t.delay or 0,
-        duration = 0 }
+      local v = t and { func = t.func, v1 = t.v1, v2 = t.v2, v3 = t.v3 or 0, ["and"] = t["and"] or 0, delay = t.delay or 0,
+        duration = t.duration or 0 }
         or { func = LS_FUNC_NONE or 0, v1 = 0, v2 = 0, v3 = 0, ["and"] = 0, delay = 0, duration = 0 }
-      local ok, e = pcall(model.setLogicalSwitch, i, v)
+      local ok, e = true, nil
+      if i < STD.loudFirst or st.loud then ok, e = pcall(model.setLogicalSwitch, i, v) end
       if not ok then fail("L" .. (i + 1) .. ": " .. tostring(e)) end
     end
     rep[#rep + 1] = "Logiske brytere: " .. count(p.ls)
@@ -1091,12 +1127,16 @@ return function(L, STD, W)
     function s:enter()
       s.st = W.state()
       s.prof = W.profile()
+      local was = s.st.loud
+      s.st.loud = true   -- alarmer med full lyd følger med når brukeren skriver; Avbryt endrer ikke modellen
       s.p = S.plan(s.st.cfg, s.prof, s.st)
+      s.st.loud = was
       s.old = W.stale() ~= nil
     end
 
     local function write()
       local written
+      s.st.loud = true
       s.result, s.bad, written = S.write(s.p, s.st)
       if written > 0 then s.st.done.mix = true end
       W.saveState()
@@ -1119,7 +1159,7 @@ return function(L, STD, W)
         y = y + 6
         for _, e in ipairs(p.errors) do L.text(20, y, "! " .. e, SMLSIZE, L.C.warn); y = y + 24 end
         for _, e in ipairs(p.notes) do L.text(20, y, e, SMLSIZE, L.C.dim); y = y + 24 end
-        L.text(20, math.max(y, 330), "Mikser på CH1-9 og CH17-24, L1-L13, spesialfunksjoner og", SMLSIZE, L.C.warn)
+        L.text(20, math.max(y, 330), "Mikser på CH1-9 og CH17-24, L1-L22, spesialfunksjoner og", SMLSIZE, L.C.warn)
         L.text(20, math.max(y, 330) + 22, "timer 1-2 overskrives. Verdiene fra steg 4 og meny 6 beholdes.", SMLSIZE, L.C.warn)
         L.btnRow(list, {
           -- Modell fra annen versjon/pilot: ENTER skal ikke skrive den ved et uhell

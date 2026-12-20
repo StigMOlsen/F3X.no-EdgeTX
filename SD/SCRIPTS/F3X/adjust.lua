@@ -1288,6 +1288,8 @@ return function(L, STD, W, S)
       L.text(560, 144, "RxBt: " .. tele("RxBt") .. " V", SMLSIZE)
       L.text(560, 180, s.st.alarms and "Alarmer: lagt inn" or "Alarmer: ikke lagt inn", SMLSIZE,
         s.st.alarms and L.C.ok or L.C.dim)
+      L.text(560, 206, s.st.loud and "Alarmer: full lyd" or "Alarmer: følger volumet", SMLSIZE,
+        s.st.loud and L.C.ok or L.C.dim)
       L.btnRow(list, {
         { "Tilbake", function() L.pop() end, { default = true } },
         { "Legg inn alarmer", function()
@@ -1295,7 +1297,7 @@ return function(L, STD, W, S)
             L.toast("Ingen telemetri ennå. Bind og slå på mottakeren.", true)
             return
           end
-          s.st.alarms = true
+          s.st.alarms, s.st.loud = true, true
           local _, bad = S.write(S.plan(s.st.cfg, W.profile(), s.st), s.st)
           W.saveState()
           L.toast(bad == 0 and "Alarmer lagt inn" or "Feil ved skriving, se steg 5", bad ~= 0)

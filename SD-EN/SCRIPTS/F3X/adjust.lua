@@ -1288,6 +1288,8 @@ return function(L, STD, W, S)
       L.text(560, 144, "RxBt: " .. tele("RxBt") .. " V", SMLSIZE)
       L.text(560, 180, s.st.alarms and "Alarms: set" or "Alarms: not set", SMLSIZE,
         s.st.alarms and L.C.ok or L.C.dim)
+      L.text(560, 206, s.st.loud and "Alarms: full volume" or "Alarms: follow the volume", SMLSIZE,
+        s.st.loud and L.C.ok or L.C.dim)
       L.btnRow(list, {
         { "Back", function() L.pop() end, { default = true } },
         { "Set alarms", function()
@@ -1295,7 +1297,7 @@ return function(L, STD, W, S)
             L.toast("No telemetry yet. Bind and power the receiver.", true)
             return
           end
-          s.st.alarms = true
+          s.st.alarms, s.st.loud = true, true
           local _, bad = S.write(S.plan(s.st.cfg, W.profile(), s.st), s.st)
           W.saveState()
           L.toast(bad == 0 and "Alarms set" or "Write error, see step 5", bad ~= 0)

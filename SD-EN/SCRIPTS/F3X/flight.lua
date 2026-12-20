@@ -380,6 +380,14 @@ return function(L, STD)
     local ms = L.load(L.modelKey())
     local stick = ms and ms.cfg and ms.cfg.motor and ms.cfg.motorCtl == "stick"
     local thrC = stick and L.ctrl("thr")
+    -- «motor»-varselet med full lyd: den logiske bryteren i modellen slår på full lyd (setup.lua)
+    local function nagLoud(on)
+      local i = STD.ls.motorNag
+      local l = ms and ms.loud and setStickySwitch and model.getLogicalSwitch(i)
+      if not (l and l.func == LS_FUNC_STICKY) then return false end
+      setStickySwitch(i, on)
+      return true
+    end
     local src = { lq = field("RQly"), rssi = field("1RSS"), rssi2 = field("2RSS"), alt = field("Alt"), pwr = field("TPWR") }
     -- Batteri: flybatteriet hvis en sensor gir det (VFAS/Bat), ellers RxBt. ER8 gir motorbatteriet
     -- som RxBt når spenningsledningen er koblet til batteriet (4-35 V, velger inngang selv).
@@ -485,13 +493,15 @@ return function(L, STD)
 
       -- Motoren står fortsatt på etter at motortiden er brukt opp: «motor» hvert 10. sekund til av
       if mr == 0 and run then
-        if not st.overAt then log("Motor still on after motor time") end
-        if not st.overAt or now - st.overAt >= V.motorNagSec * 100 then
+        if not st.nagAt then log("Motor still on after motor time") end
+        if not st.nagAt then st.nagAt = nagLoud(true) and now + 20 or now end   -- volumet rekker å gå opp først
+        if now >= st.nagAt and (not st.overAt or now - st.overAt >= V.motorNagSec * 100) then
           if playFile then playFile(V.motorNagFile) end
           st.overAt = now
         end
       else
-        st.overAt = nil
+        if st.nagAt then nagLoud(false) end
+        st.overAt, st.nagAt = nil, nil
       end
 
       -- Nedtelling etter motorkutt
@@ -552,6 +562,7 @@ return function(L, STD)
     end
 
     function s:leave()
+      if st.nagAt then nagLoud(false) end
       summary("Flight screen closed")
     end
 
