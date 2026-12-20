@@ -17,9 +17,9 @@ return function(L, STD, W)
   local FUNCS = {
     ailL = { { "ail", -1 } }, ailR = { { "ail", 1 } }, tipL = { { "ail", -1 } }, tipR = { { "ail", 1 } },
     elev = { { "ele", -1 } }, rud = { { "rud", -1 } },
-    -- M-hale: halvdelene går sammen på høyderor og hver sin vei på balanseror, som elevons. Med
-    -- halvdelene vinklet ned drar balanseroret også nesa inn i svingen.
-    elevL = { { "ele", -1 }, { "ail", -1 } }, elevR = { { "ele", -1 }, { "ail", 1 } },
+    -- M-hale: halvdelene går sammen på høyderor og hver sin vei på sideror (høyre: høyre bakkant
+    -- opp, venstre ned). Motsatt av V-halen, fordi halvdelene er vinklet ned. Balanseror er valgfritt.
+    elevL = { { "ele", -1 }, { "rud", -1 }, { "ail", -1 } }, elevR = { { "ele", -1 }, { "rud", 1 }, { "ail", 1 } },
     vL = { { "ele", -1 }, { "rud", 1 } }, vR = { { "ele", -1 }, { "rud", -1 } },
     rudL = { { "rud", -1 } }, rudR = { { "rud", -1 } },
   }
@@ -129,7 +129,7 @@ return function(L, STD, W)
     if isWing(cfg) and ELEVON[role] then return f == "ele" and V.elvnEle or V.elvnAil end
     local out = sign(role, f) * sd
     if WING_AIL[role] then return out < 0 and V.ailDown or 100 end
-    if MTAIL[role] then return f == "ele" and V.mtailEle or V.mtailAil end
+    if MTAIL[role] then return f == "ele" and V.mtailEle or f == "rud" and V.mtailRud or V.mtailAil end
     if role == "vL" or role == "vR" then return f == "ele" and V.vtailEle or V.vtailRud end
     return 100
   end
@@ -149,7 +149,7 @@ return function(L, STD, W)
           local out = f[2] * sd
           local dir
           if MTAIL[c.role] or (isWing(cfg) and ELEVON[c.role]) then
-            dir = (f[1] == "ele" and "høyderor " or "balanseror ") .. (out < 0 and "ned" or "opp")
+            dir = (f[1] == "ele" and "høyderor " or f[1] == "rud" and "sideror " or "balanseror ") .. (out < 0 and "ned" or "opp")
           elseif f[1] == "rud" and (c.role == "rud" or c.role == "rudL" or c.role == "rudR") then dir = out < 0 and "høyre" or "venstre"
           elseif f[1] == "rud" then dir = "sideror " .. (sd > 0 and "høyre" or "venstre")
           else dir = out < 0 and "ned" or "opp" end
@@ -165,10 +165,18 @@ return function(L, STD, W)
   ----------------------------------------------------------------------
   -- Standardverdier for justeringene (meny 6)
 
+  function S.isMtail(role) return MTAIL[role] == true end
   -- Elevons og M-hale: summen av balanseror og høyderor når begge går samme vei (over 100 % = endestopp).
   -- r er en rad fra rateEntries, v er verdien som stilles. nil for andre ror.
   function S.elevonSum(st, r, v)
-    if not (MTAIL[r.role] or (isWing(st.cfg) and ELEVON[r.role])) then return nil end
+    if MTAIL[r.role] then   -- høyderor, sideror og balanseror samme vei
+      local out, sum = r.sign * r.sd, v
+      for _, f in ipairs(FUNCS[r.role]) do
+        if f[1] ~= r.f then sum = sum + S.rate(st, r.role, f[1], out * f[2]) end
+      end
+      return sum
+    end
+    if not (isWing(st.cfg) and ELEVON[r.role]) then return nil end
     local other = r.f == "ail" and "ele" or "ail"
     return v + S.rate(st, r.role, other, r.sign * r.sd * sign(r.role, other))
   end
@@ -520,9 +528,15 @@ return function(L, STD, W)
       end
       -- Utslag per side (steg 4): x>0 og x<0 hver for seg
       for _, f in ipairs(funcsOf(cfg, role)) do
-        for _, sd in ipairs({ 1, -1 }) do
-          add(ch, { name = MIX_NAMES[f[1]] .. (sd > 0 and "+" or "-"), source = SRC[f[1]],
-            weight = f[2] * S.rate(st, role, f[1], sd), curveType = 2, curveValue = sd > 0 and 1 or 2 })
+        -- M-hale: trimmen på sideror (og balanseror) følger ikke med, så halvdelene har lik nøytral.
+        -- Balanseror på 0 % bruker ingen mikser.
+        local extra = MTAIL[role] and f[1] ~= "ele"
+        local skip = extra and f[1] == "ail" and S.rate(st, role, "ail", 1) == 0 and S.rate(st, role, "ail", -1) == 0
+        for _, sd in ipairs(skip and {} or { 1, -1 }) do
+          local m = { name = MIX_NAMES[f[1]] .. (sd > 0 and "+" or "-"), source = SRC[f[1]],
+            weight = f[2] * S.rate(st, role, f[1], sd), curveType = 2, curveValue = sd > 0 and 1 or 2 }
+          if extra then m.carryTrim = false end
+          add(ch, m)
         end
       end
       -- Flaps følger aileron (per flymodus, via virtuell kanal)

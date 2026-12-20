@@ -331,11 +331,11 @@ return function(L, STD, W, S)
       return list
     end
 
-    -- Elevons og M-hale: balanseror og høyderor deler vandringen
+    -- Elevons og M-hale: funksjonene deler vandringen
     function def.info(s, e, x, y)
       local sum = S.elevonSum(s.st, e.rate, s.val)
       if not sum then return end
-      L.text(x, y - 12, "Aileron + elevator same way: " .. sum .. " %", SMLSIZE, sum > 100 and L.C.warn or L.C.dim)
+      L.text(x, y - 12, (S.isMtail(e.rate.role) and "All throws same way: " or "Aileron + elevator same way: ") .. sum .. " %", SMLSIZE, sum > 100 and L.C.warn or L.C.dim)
       if sum > 100 then L.text(x, y + 8, "Over 100 %: the surface hits its limit.", SMLSIZE, L.C.warn) end
     end
 
