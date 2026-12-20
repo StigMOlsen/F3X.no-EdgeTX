@@ -333,13 +333,14 @@ return function(L, STD, P)
   -- Steg 0: flykonfigurasjon
 
   local CFG_OPTS = {
+    -- Hale først (Stig 2026-12-20): valget avgjør om neste rad er vingeservoer eller sideror
+    { key = "tail", label = "Tail", values = { "X", "V", "W" }, text = function(v)
+      return v == "W" and "Flying wing" or v == "V" and "V-tail" or "Cross" end },
     -- Flyvende vinge har alltid 2 elevons: raden viser antall sideror i stedet
     { key = "rud", label = "Rudder", wingOnly = true, values = { 0, 1, 2 }, text = function(v)
       return v == 2 and "2 (CH" .. STD.ch.rudL .. " and CH" .. STD.ch.rudR .. ")" or v == 1 and "1 (CH" .. STD.ch.rud .. ")" or "None" end },
     { key = "wing", label = "Wing servos", tailOnly = true, values = { 2, 4 }, text = function(v)
       return v == 2 and "2 (ail)" or "4 (ail + flap)" end },
-    { key = "tail", label = "Tail", values = { "X", "V", "W" }, text = function(v)
-      return v == "W" and "Flying wing" or v == "V" and "V-tail" or "Cross" end },
     { key = "motor", label = "Motor", values = { true, false }, text = yesno },
     -- Per modell: bryteren i pilotoppsettet, eller Throttle-stikka (da er bryteren sikkerhetsbryter)
     { key = "motorCtl", label = "Motor control", motorOnly = true, values = { "switch", "stick" }, text = function(v)
