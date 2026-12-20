@@ -24,6 +24,16 @@ return function(L, STD, W)
   local ELEVON = { ailL = { { "ail", -1 }, { "ele", -1 } }, ailR = { { "ail", 1 }, { "ele", -1 } } }
   local function isWing(cfg) return cfg ~= nil and cfg.tail == "W" end
   S.isWing = isWing
+  -- Motoren styres av Throttle-stikka (valgt per modell i steg 0). Da er motorbryteren en
+  -- sikkerhetsbryter, og stikka kan ikke være butterfly samtidig.
+  local function motorStick(cfg) return cfg ~= nil and cfg.motor == true and cfg.motorCtl == "stick" end
+  S.motorStick = motorStick
+  -- Butterfly-kontrollen når modellen bruker butterfly, ellers nil
+  function S.crowCtrl(cfg, prof)
+    if isWing(cfg) or motorStick(cfg) then return nil end
+    local c = prof and prof.crow and L.ctrl(prof.crow.ctrl)
+    return c and c.id and c or nil
+  end
   local function funcsOf(cfg, role) return (isWing(cfg) and ELEVON[role]) or FUNCS[role] or {} end
   local RUD_SIGN = { rud = -1, vL = 1, vR = -1, rudL = -1, rudR = -1 }
   local ELEV = { elev = true, vL = true, vR = true }
@@ -251,7 +261,8 @@ return function(L, STD, W)
     local function has(k) local a = prof[k]; return a and a.ctrl and a.pos ~= nil end
     -- Flyvende vinge har ikke butterfly: Landing (auto) ville fulgt en stikke uten funksjon og
     -- sperret motoren. Der finnes Landing bare på egen bryter.
-    if cfg.landing and prof.landing and not prof.landing.none and not (isWing(cfg) and prof.landing.auto) then list[#list + 1] = 1 end
+    if cfg.landing and prof.landing and not prof.landing.none and not (prof.landing.auto
+        and (isWing(cfg) or motorStick(cfg) or not (prof.crow and prof.crow.ctrl))) then list[#list + 1] = 1 end
     if cfg.launch and has("launch") then list[#list + 1] = 2 end
     if cfg.speed and has("speed") then list[#list + 1] = 3 end
     if cfg.thermal and has("thermal") then list[#list + 1] = 4 end
@@ -262,6 +273,7 @@ return function(L, STD, W)
   function S.motorFMs(cfg, prof)
     local on = prof.motor_on
     if not (cfg.motor and on and on.ctrl and on.pos ~= nil) then return {} end
+    if motorStick(cfg) then return { 5 } end
     local pw = prof.motor_pwr and L.ctrl(prof.motor_pwr.ctrl)
     if pw and pw.type == "3pos" then return { 5, 6, 7 } end
     return { 5 }
@@ -376,7 +388,11 @@ return function(L, STD, W)
     if cfg.motor then
       local y = {}
       for i, lv in ipairs(a.motor) do y[i] = -100 + 2 * lv end   -- -100 = motor av
-      d[C.motor] = curveDef("Mot", y, nil, prof.motor_pwr and prof.motor_pwr.rev)
+      if motorStick(cfg) then   -- stikka nede = av, oppe = maks, rett linje
+        local m = a.stickMax or 100
+        y = { -100, -100 + m, -100 + 2 * m }
+      end
+      d[C.motor] = curveDef("Mot", y, nil, not motorStick(cfg) and prof.motor_pwr and prof.motor_pwr.rev)
     end
     return d
   end
@@ -453,8 +469,9 @@ return function(L, STD, W)
     end
 
     local crowC = prof.crow and L.ctrl(prof.crow.ctrl)
-    local crowId = crowC and crowC.id
-    if not crowId and not isWing(cfg) then err("Fant ikke butterfly-kontrollen. Crow og Landing utelatt.") end
+    local stick = motorStick(cfg)
+    local crowId = not stick and crowC and crowC.id or nil
+    if not crowId and not isWing(cfg) and not stick and prof.crow and prof.crow.ctrl then err("Fant ikke butterfly-kontrollen. Crow og Landing utelatt.") end
     local camC = prof.camber and prof.camber.ctrl and L.ctrl(prof.camber.ctrl)
     local camId = camC and camC.id
     -- Differensial-trim per funksjon: ail (T3) og rud (T5, bare V-hale)
@@ -620,15 +637,28 @@ return function(L, STD, W)
     if cfg.motor then
       local on = prof.motor_on
       local onSw = on and on.ctrl and on.pos and L.switchIndex(on.ctrl, on.pos)
-      if onSw and l1 and l2 and l3 and l4 and l5 then
+      local thr = stick and L.ctrl("thr")
+      local pwOk = not (prof.motor_pwr and prof.motor_pwr.none)
+      if stick and not (thr and thr.id) then err("Fant ikke Throttle-stikka. Motoren står alltid AV.")
+      elseif not stick and not pwOk then err("Motorkraft er ikke valgt i pilotoppsettet. Motoren står alltid AV.")
+      elseif onSw and l1 and l2 and l3 and l4 and l5 then
         motorOk = true
         p.ls[LS.motorOn] = { func = LS_FUNC_OR, v1 = onSw, v2 = onSw, label = "Motorbryter på" }
-        if p.ls[LS.landing] then
+        if stick then
+          -- Stikka må ha vært helt nede etter at sikkerhetsbryteren ble satt på, ellers går ikke motoren.
+          -- L3 stikka nede med bryteren på -> L4 klar (til bryteren settes av) -> L8 klar OG bryteren på
+          p.ls[LS.landMotor] = { func = LS_FUNC_VNEG, v1 = thr.id, v2 = V.stickLow, ["and"] = l2, label = "Throttle nede" }
+        elseif p.ls[LS.landing] then
           p.ls[LS.landMotor] = { func = LS_FUNC_AND, v1 = l1, v2 = l2, label = "Landing med motor på" }
         end
         -- Sperre: settes av Landing med motor på, nullstilles når motorbryteren settes av
-        p.ls[LS.lock] = { func = LS_FUNC_STICKY, v1 = l3, v2 = -l2, label = "Motorsperre" }
-        p.ls[LS.motorRun] = { func = LS_FUNC_AND, v1 = l2, v2 = -l4, label = "Motor tillatt" }
+        p.ls[LS.lock] = { func = LS_FUNC_STICKY, v1 = l3, v2 = -l2, label = stick and "Motor klar" or "Motorsperre" }
+        if stick then
+          p.ls[LS.mot1] = { func = LS_FUNC_AND, v1 = l2, v2 = l4, label = "Motor tillatt" }
+          p.ls[LS.motorRun] = { func = LS_FUNC_VPOS, v1 = thr.id, v2 = V.stickRun, ["and"] = sw(LS.mot1), label = "Motor går" }
+        else
+          p.ls[LS.motorRun] = { func = LS_FUNC_AND, v1 = l2, v2 = -l4, label = "Motor tillatt" }
+        end
         -- Flysperre: farlige menyer sperres når motorbryteren har vært på, til aileron og
         -- høyderor har vært i ro i quietSec med motorbryteren av (flyet står på bakken)
         local la, le, lq = sw(LS.ailAct), sw(LS.eleAct), sw(LS.quiet)
@@ -660,9 +690,9 @@ return function(L, STD, W)
       local mch = STD.ch.motor
       add(mch, { name = "MotAv", source = MAX, weight = -100 })
       if motorOk then
-        local pw = prof.motor_pwr and prof.motor_pwr.ctrl and L.ctrl(prof.motor_pwr.ctrl)
+        local pw = stick and L.ctrl("thr") or prof.motor_pwr and prof.motor_pwr.ctrl and L.ctrl(prof.motor_pwr.ctrl)
         add(mch, { name = "Motor", source = (pw and pw.id) or MAX, weight = 100, curveType = 3,
-          curveValue = C.motor + 1, switch = l5, multiplex = 2, carryTrim = false,
+          curveValue = C.motor + 1, switch = stick and sw(LS.mot1) or l5, multiplex = 2, carryTrim = false,
           speedUp = V.motorUp, speedDown = V.motorDown })
       end
     end
@@ -724,7 +754,7 @@ return function(L, STD, W)
 
     -- Spesialfunksjoner
     local function sf(t) p.sfs[#p.sfs + 1] = t end
-    if motorOk then
+    if motorOk and not stick then
       sf({ switch = l4, func = FUNC_OVERRIDE_CHANNEL, param = STD.ch.motor - 1, value = -100,
         label = "Motorsperre: CH" .. STD.ch.motor .. " -100 %" })
     end
@@ -739,7 +769,7 @@ return function(L, STD, W)
     if motorOk then
       sf({ switch = l2, func = FUNC_PLAY_TRACK, name = "motpaa", repetition = 0, label = "Utrop: Motor på" })
       sf({ switch = -l2, func = FUNC_PLAY_TRACK, name = "motav", repetition = 0, label = "Utrop: Motor av" })
-      sf({ switch = l4, func = FUNC_PLAY_TRACK, name = "motstp", repetition = 0, label = "Utrop: Motor stopp" })
+      if not stick then sf({ switch = l4, func = FUNC_PLAY_TRACK, name = "motstp", repetition = 0, label = "Utrop: Motor stopp" }) end
     end
     local vol = prof.volume and prof.volume.ctrl and L.ctrl(prof.volume.ctrl)
     if vol and vol.id and ON then sf({ switch = ON, func = FUNC_VOLUME, value = vol.id, label = "Volum: " .. vol.label }) end
@@ -792,7 +822,7 @@ return function(L, STD, W)
     -- Timere: flytid fra første motorstart, motortid mens motoren går. Uten pip og stemme:
     -- flyskjermen (flight.lua) leser timerne og gir nedtellingen.
     if motorOk then
-      p.timers[0] = { name = "Flytid", mode = 2, switch = l2, start = 0, minuteBeep = false, countdownBeep = 0, persistent = 0 }
+      p.timers[0] = { name = "Flytid", mode = 2, switch = stick and l5 or l2, start = 0, minuteBeep = false, countdownBeep = 0, persistent = 0 }
       p.timers[1] = { name = "Motor", mode = 1, switch = l5, start = 0, minuteBeep = false, countdownBeep = 0, persistent = 0 }
     end
 

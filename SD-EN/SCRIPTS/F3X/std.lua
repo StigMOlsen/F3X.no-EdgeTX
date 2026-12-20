@@ -47,9 +47,9 @@ return {
       accept = { "3pos", "2pos" }, default = { ctrl = "se", pos = -1 } },
     { key = "speed", label = "Speed (FM3)", kind = "pos", fm = true, optional = true,
       accept = { "3pos", "2pos" }, default = { ctrl = "se", pos = 1 } },
-    { key = "motor_on", label = "Motor on", kind = "pos",
+    { key = "motor_on", label = "Motor on", kind = "pos", optional = true,
       accept = { "3pos", "2pos" }, default = { ctrl = "sd", pos = 1 } },
-    { key = "motor_pwr", label = "Motor power", kind = "axis",
+    { key = "motor_pwr", label = "Motor power", kind = "axis", optional = true,
       accept = { "3pos", "pot", "slider" }, ends = { "Low", "Full" },
       default = { ctrl = "sg", rev = false } },
     { key = "test", label = "Trainer/test switch", kind = "ctrl",
@@ -58,13 +58,13 @@ return {
     { key = "camber", label = "Thermal<->Speed", kind = "axis", optional = true,
       accept = { "slider", "pot", "3pos", "2pos" }, ends = { "Thermal", "Speed" },
       default = { ctrl = "rs", rev = false } },
-    { key = "crow", label = "Butterfly/crow", kind = "axis",
+    { key = "crow", label = "Butterfly/crow", kind = "axis", optional = true,
       accept = { "stick", "slider", "pot" }, ends = { "Full crow", "Crow off" },
       default = { ctrl = "thr", rev = false } },
-    { key = "difftrim", label = "Ail differential", kind = "trim",
+    { key = "difftrim", label = "Ail differential", kind = "trim", optional = true,
       default = { trim = "T3" } },
     -- Bare i bruk på V-hale: trimmen endrer ned-siden av sideroret på begge rorene
-    { key = "vdifftrim", label = "V-tail differential", kind = "trim",
+    { key = "vdifftrim", label = "V-tail differential", kind = "trim", optional = true,
       default = { trim = "T5" } },
     { key = "volume", label = "Volume", kind = "axis", optional = true,
       accept = { "pot", "slider" }, ends = { "Low", "High" }, default = { ctrl = "s1", rev = false } },
@@ -127,6 +127,7 @@ return {
     quietPct = 5,       -- flysperre: stikka regnes som i ro innenfor ±5 %
     quietSec = 15,      -- flysperre: så lenge aileron og høyderor må være i ro (motorbryter av)
     motorLevels = { 50, 75, 100 },     -- % motor Liten / Medium / Full (M1)
+    stickLow = -95, stickRun = -90,    -- Throttle-stikka som motorstyring: helt nede / motoren går
     motorEle = 0,       -- % høyderor opp ved full motor (M5)
     fade = 5,           -- tideler sekund, myk overgang mellom flymoduser (F1). Standard for alle
     fadeMax = 30,       -- FM; Normal, Speed, Termikk og Motor stilles i meny 6 (0-3 s, Jo Grini)

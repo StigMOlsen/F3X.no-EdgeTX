@@ -80,6 +80,13 @@ return function(L, STD)
     return p
   end
 
+  -- Fra grunnen av: ingen funksjoner er i bruk, piloten velger alle bryterne selv
+  function P.blank()
+    local p = {}
+    for _, f in ipairs(P.FUNCS) do p[f.key] = { none = true } end
+    return p
+  end
+
   -- Kanalene hører til modellen, ikke piloten (bestemt av Stig 2026-12-20): servoene står fast
   -- i mottakeren. De lagres i fremdriften (st.ch) og endres i steg 0. Her er standarden.
   local CH_DEFAULT = {}
@@ -204,6 +211,7 @@ return function(L, STD)
   -- Flymoduser på ulike brytere kan være på samtidig: lavest FM-nummer vinner
   function P.warnings(p)
     local w = {}
+    if not (p.test and p.test.ctrl) then w[1] = "Lære-/testbryter mangler: veiviseren trenger den i steg 1" end
     local fms = { "landing", "launch", "speed", "thermal" }
     for i = 1, #fms do
       for j = i + 1, #fms do
@@ -614,6 +622,7 @@ return function(L, STD)
           L.text(30 + col * 390, y + row * 34, f.label .. ": " .. P.describe(f, p[f.key]), 0)
         end
         L.text(30, y + 7 * 34, "Normal (FM0): " .. P.normalDesc(p), 0)
+        if not p.test.ctrl then L.text(420, y + 7 * 34, "! Lære-/testbryter mangler", 0, L.C.warn) end
         items = {
           { "Tilbake", function() L.pop() end },
           { "Endre enkeltvalg", function() L.push(P.overviewScreen(p, done)) end },
@@ -628,6 +637,7 @@ return function(L, STD)
         L.text(20, 220, "Profilen brukes når du skriver en modell (steg 5).", 0, L.C.dim)
         items = {
           { "Tilbake", function() L.pop() end },
+          { "Fra grunnen av", function() walk(P.blank()) end },
           { "Bruk standard", function() L.push(P.overviewScreen(P.defaults(), done)) end },
           { "Start", function() walk(P.defaults()) end },
         }
@@ -700,11 +710,13 @@ return function(L, STD)
       L.header("Ny pilot", name)
       local cur = P.load()
       L.text(20, 70, "Hva skal pilotoppsettet starte med?", MIDSIZE)
-      L.text(20, 125, "Standard: bryterne som følger med F3X.no.")
-      if cur then L.text(20, 155, "Kopi: samme oppsett som " .. P.nameOf(P.active(), cur) .. " har nå.") end
-      L.text(20, 200, "Alt kan endres etterpå, uten at de andre pilotene påvirkes.", 0, L.C.dim)
+      L.text(20, 125, "Fra grunnen av: ingen funksjoner er i bruk. Du velger alle bryterne selv.")
+      L.text(20, 155, "Standard: bryterne som følger med F3X.no.")
+      if cur then L.text(20, 185, "Kopi: samme oppsett som " .. P.nameOf(P.active(), cur) .. " har nå.") end
+      L.text(20, 230, "Alt kan endres etterpå, uten at de andre pilotene påvirkes.", 0, L.C.dim)
       local items = {
         { "Avbryt", function() L.pop() end },
+        { "Fra grunnen av", function() add(P.blank()) end },
         { "Standard", function() add(P.complete(P.defaults())) end },
       }
       if cur then items[#items + 1] = { "Kopi", function() add(P.complete(L.copy(cur))) end } end

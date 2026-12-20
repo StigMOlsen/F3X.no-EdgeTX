@@ -80,6 +80,13 @@ return function(L, STD)
     return p
   end
 
+  -- Fra grunnen av: ingen funksjoner er i bruk, piloten velger alle bryterne selv
+  function P.blank()
+    local p = {}
+    for _, f in ipairs(P.FUNCS) do p[f.key] = { none = true } end
+    return p
+  end
+
   -- Kanalene hører til modellen, ikke piloten (bestemt av Stig 2026-12-20): servoene står fast
   -- i mottakeren. De lagres i fremdriften (st.ch) og endres i steg 0. Her er standarden.
   local CH_DEFAULT = {}
@@ -204,6 +211,7 @@ return function(L, STD)
   -- Flymoduser på ulike brytere kan være på samtidig: lavest FM-nummer vinner
   function P.warnings(p)
     local w = {}
+    if not (p.test and p.test.ctrl) then w[1] = "Trainer/test switch is missing: the wizard needs it in step 1" end
     local fms = { "landing", "launch", "speed", "thermal" }
     for i = 1, #fms do
       for j = i + 1, #fms do
@@ -614,6 +622,7 @@ return function(L, STD)
           L.text(30 + col * 390, y + row * 34, f.label .. ": " .. P.describe(f, p[f.key]), 0)
         end
         L.text(30, y + 7 * 34, "Normal (FM0): " .. P.normalDesc(p), 0)
+        if not p.test.ctrl then L.text(420, y + 7 * 34, "! Trainer/test switch is missing", 0, L.C.warn) end
         items = {
           { "Back", function() L.pop() end },
           { "Change one item", function() L.push(P.overviewScreen(p, done)) end },
@@ -628,6 +637,7 @@ return function(L, STD)
         L.text(20, 220, "The profile is used when you write a model (step 5).", 0, L.C.dim)
         items = {
           { "Back", function() L.pop() end },
+          { "From scratch", function() walk(P.blank()) end },
           { "Use default", function() L.push(P.overviewScreen(P.defaults(), done)) end },
           { "Start", function() walk(P.defaults()) end },
         }
@@ -700,11 +710,13 @@ return function(L, STD)
       L.header("New pilot", name)
       local cur = P.load()
       L.text(20, 70, "What should the pilot setup start with?", MIDSIZE)
-      L.text(20, 125, "Default: the switches that come with F3X.no.")
-      if cur then L.text(20, 155, "Copy: the same setup as " .. P.nameOf(P.active(), cur) .. " has now.") end
-      L.text(20, 200, "Everything can be changed later without affecting the other pilots.", 0, L.C.dim)
+      L.text(20, 125, "From scratch: no functions are in use. You choose all the switches yourself.")
+      L.text(20, 155, "Default: the switches that come with F3X.no.")
+      if cur then L.text(20, 185, "Copy: the same setup as " .. P.nameOf(P.active(), cur) .. " has now.") end
+      L.text(20, 230, "Everything can be changed later without affecting the other pilots.", 0, L.C.dim)
       local items = {
         { "Cancel", function() L.pop() end },
+        { "From scratch", function() add(P.blank()) end },
         { "Default", function() add(P.complete(P.defaults())) end },
       }
       if cur then items[#items + 1] = { "Copy", function() add(P.complete(L.copy(cur))) end } end

@@ -98,6 +98,16 @@
   <li>I senter og endepunkter står alle rorene stille i senter, så du kan bruke nabororet som mål.</li>
 </ul>
 
+<h3>Motor på Throttle-stikka (vanlig motorfly)</h3>
+<p>Velg <strong>Motorstyring = Throttle-stikke</strong> i steg 0. Valget gjelder bare denne modellen, så andre modeller kan fortsatt ha motoren på bryter. Deretter må du kjøre steg 5, og sette og teste failsafe på nytt.</p>
+<ul>
+  <li><strong>Stikka</strong> gir 0–100 % motor, helt nede = av. «Motor maks» i 6 Justering begrenser full gass.</li>
+  <li><strong>Motorbryteren (SD)</strong> er sikkerhetsbryter: av = motoren står. Etter at den er satt på, må stikka være helt nede én gang før motoren kan gå.</li>
+  <li><strong>Butterfly og automatisk Landing</strong> brukes ikke på modellen. Landing virker med egen bryter og stopper ikke motoren.</li>
+  <li><strong>Høyderorstrim:</strong> én felles trim mens motoren går. Thermal og Speed virker når stikka er nede.</li>
+  <li><strong>Flightscreen:</strong> flytiden starter første gang motoren går. Motortiden teller opp, uten nedtelling og utrop.</li>
+  <li>La Throttle-advarselen i EdgeTX stå på for denne modellen.</li>
+</ul>
 <h2 id="kanaler">4. Kanaler</h2>
 <p>Standard, sett bakfra:</p>
 <div class="tablewrap">
@@ -130,7 +140,7 @@
 <h3>Flere piloter</h3>
 <p>Pilotoppsett åpner med <strong>Velg pilot</strong> (opptil 8 piloter). Trykk på en pilot for å velge den og åpne pilotoppsettet dens. Oppsettet du hadde fra før, ligger som «Pilot 1».</p>
 <ul>
-  <li><strong>Ny pilot:</strong> skriv navnet, og velg om oppsettet skal starte med standard eller som en kopi av den valgte piloten.</li>
+  <li><strong>Ny pilot:</strong> skriv navnet, og velg om oppsettet skal starte <strong>fra grunnen av</strong> (ingen funksjoner er i bruk, du velger alle bryterne selv), med standard eller som en kopi av den valgte piloten. Lære-/testbryteren må velges før steg 1 i veiviseren. Er motorbryter eller motorkraft ikke valgt, står motoren alltid av.</li>
   <li><strong>Endre navn:</strong> gjelder den valgte piloten.</li>
   <li><strong>Slett pilot:</strong> den valgte piloten kan ikke slettes. Velg en annen først.</li>
 </ul>
@@ -141,7 +151,7 @@
 <table>
   <tr><th>Steg</th><th>Hva du gjør</th></tr>
   <tr><td><span class="step">P</span> Pilotoppsett</td><td>Ligger i F3X.no-menyen (ikke i veiviseren). Velg pilot først; oppsettet til den valgte piloten brukes når en modell skrives (steg 5). Veiviseren åpner det selv hvis ingen profil er lagret. Velg bryter for hver funksjon ved å flippe den. Standard: SE Termikk/Speed, SD motor av/på, SG motorkraft, SH lære-/testbryter, RS camber, Throttle = butterfly, T3 aileron-differensial, T5 V-hale-differensial, S1 volum. Valgfritt: vario av/på og ekstra kanal av/på (CH8, −100 % av / +100 % på). Rullehjulet står alltid på Neste/Lagre, så ENTER beholder valget som vises.</td></tr>
-  <tr><td><span class="step">0</span> Modell Config</td><td>2 eller 4 vingeservoer, kryss-hale, V-hale eller flyvende vinge (0–2 sideror), motor og hvilke flymoduser som brukes.</td></tr>
+  <tr><td><span class="step">0</span> Modell Config</td><td>2 eller 4 vingeservoer, kryss-hale, V-hale eller flyvende vinge (0–2 sideror), motor, <strong>Motorstyring</strong> (bryter eller Throttle-stikke) og hvilke flymoduser som brukes.</td></tr>
   <tr><td><span class="step">1</span> Servoretning</td><td>Hold lære-/testbryteren (SH) inne: alle ror skal gå ned, sideroret til høyre. Trykk «Reverser» der det går feil vei.</td></tr>
   <tr><td><span class="step">2</span> Senter</td><td>Still hvert ror nøytralt med S1/S2. Vanlige ror bruker PPM-senter (±500 µs). Flaps bruker subtrim, og over 100 % fortsetter det i PPM-senter (til ca. ±195 %), fordi flappens nøytral kan ligge langt ut mot den ene enden.</td></tr>
   <tr><td><span class="step">3</span> Endepunkter</td><td>Én side om gangen. Første gang går servoen bare 20 % ut fra nøytral, så den ikke går mot stopp. Juster ut til mekanisk stopp. Over 100 % krever Extended limits.</td></tr>

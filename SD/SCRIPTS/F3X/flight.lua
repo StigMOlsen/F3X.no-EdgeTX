@@ -376,6 +376,10 @@ return function(L, STD)
     local s = {}
     local cfg = loadCfg()
     local st = {}
+    -- Throttle-stikka styrer motoren (vanlig motorfly): motortiden telles opp, uten nedtelling og utrop
+    local ms = L.load(L.modelKey())
+    local stick = ms and ms.cfg and ms.cfg.motor and ms.cfg.motorCtl == "stick"
+    local thrC = stick and L.ctrl("thr")
     local src = { lq = field("RQly"), rssi = field("1RSS"), rssi2 = field("2RSS"), alt = field("Alt"), pwr = field("TPWR") }
     -- Batteri: flybatteriet hvis en sensor gir det (VFAS/Bat), ellers RxBt. ER8 gir motorbatteriet
     -- som RxBt når spenningsledningen er koblet til batteriet (4-35 V, velger inngang selv).
@@ -448,7 +452,7 @@ return function(L, STD)
 
       local linkedNow = st.linked
       local run = motorRunning(me)
-      if st.run ~= nil and run ~= st.run then
+      if not stick and st.run ~= nil and run ~= st.run then
         if run then
           log("Motor på")
           st.cutAt, st.cutStarted, st.cutLeft = nil, nil, nil
@@ -471,7 +475,7 @@ return function(L, STD)
       st.fr = fr
 
       -- Motortid
-      local mr = max(0, mTot - me)
+      local mr = stick and mTot or max(0, mTot - me)
       if st.mr and mr < st.mr then
         local k, v = F.motorCall(mr, mTot)
         if k then say(k, v) end
@@ -618,6 +622,13 @@ return function(L, STD)
 
       -- Motor
       local mr = st.mr or cfg.motorSec
+      if stick then
+        box(10, 250, 385, 150, "Motortid" .. (st.run and "  – går" or ""))
+        big(202, 290, F.clock(st.me or 0), st.run and L.C.text or L.C.dim)
+        box(405, 250, 385, 150, "Throttle")
+        big(597, 290, floor(L.clamp((L.value(thrC) / 10.24 + 100) / 2, 0, 100) + 0.5) .. " %",
+          st.run and L.C.act or L.C.dim)
+      else
       box(10, 250, 385, 150, "Motor (" .. cfg.motorSec .. " s)" .. (st.run and "  – går" or ""))
       if st.overAt then L.text(202, 370, "MOTOR AV!", MIDSIZE + CENTER, L.C.warn) end
       local mc = (mr == 0 and L.C.warn) or (st.run and mr <= 7 and L.C.act) or (st.run and L.C.text) or L.C.dim
@@ -627,10 +638,11 @@ return function(L, STD)
       box(405, 250, 385, 150, "Etter motorkutt")
       local cl = st.cutLeft or V.cutSec
       big(597, 290, tostring(cl), st.cutAt and L.C.act or L.C.dim)
+      end
 
       -- Innstillinger kan bare endres før flygingen, nullstilling krever to trykk
       local idle = not st.started
-      L.btnRow(list, {
+      local items = {
         { cfg.flightMin .. " min", function()   -- bare tiden (10 / 15 min)
             cfg.flightMin = nextIn(V.flightChoices, cfg.flightMin); L.save(CFG, cfg)
           end, { enabled = idle, primary = false } },
@@ -648,7 +660,9 @@ return function(L, STD)
             end
           end, { enabled = not st.run and st.started == true, primary = false } },
         { "Tilbake", function() L.pop() end, { primary = false, default = true } },
-      })
+      }
+      if stick then table.remove(items, 2) end   -- motortiden teller opp
+      L.btnRow(list, items)
       if st.logFail then L.text(400, 382, "Flyloggen kunne ikke skrives (/LOGS)", SMLSIZE + CENTER, L.C.warn) end
     end
 

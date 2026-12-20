@@ -98,6 +98,16 @@
   <li>In center and endpoints all surfaces are held at center, so you can use the neighbouring surface as a reference.</li>
 </ul>
 
+<h3>Motor on the throttle stick (ordinary powered aircraft)</h3>
+<p>Set <strong>Motor control = Throttle stick</strong> in step 0. It applies to this model only, so other models can still have the motor on a switch. Then run step 5, and set and test the failsafe again.</p>
+<ul>
+  <li><strong>The stick</strong> gives 0–100 % motor, fully down = off. “Motor max” in 6 Adjustment limits full throttle.</li>
+  <li><strong>The motor switch (SD)</strong> is a safety switch: off = the motor is stopped. After turning it on, the stick must be fully down once before the motor can run.</li>
+  <li><strong>Butterfly and automatic Landing</strong> are not used on the model. Landing works with a separate switch and does not stop the motor.</li>
+  <li><strong>Elevator trim:</strong> one shared trim while the motor runs. Thermal and Speed work when the stick is down.</li>
+  <li><strong>Flightscreen:</strong> flight time starts the first time the motor runs. Motor time counts up, without countdown and voice.</li>
+  <li>Leave the throttle warning in EdgeTX on for this model.</li>
+</ul>
 <h2 id="channels">4. Channels</h2>
 <p>Default, seen from behind:</p>
 <div class="tablewrap">
@@ -130,7 +140,7 @@
 <h3>Several pilots</h3>
 <p>Pilot setup opens with <strong>Choose pilot</strong> (up to 8 pilots). Tap a pilot to select them and open their pilot setup. The setup you already had is kept as “Pilot 1”.</p>
 <ul>
-  <li><strong>New pilot:</strong> type the name, then choose whether the setup starts with the default or as a copy of the selected pilot.</li>
+  <li><strong>New pilot:</strong> type the name, then choose whether the setup starts <strong>from scratch</strong> (no functions in use, you choose all the switches yourself), with the default or as a copy of the selected pilot. The trainer/test switch must be chosen before step 1 in the wizard. If the motor switch or motor power is not chosen, the motor is always off.</li>
   <li><strong>Rename:</strong> applies to the selected pilot.</li>
   <li><strong>Delete pilot:</strong> the selected pilot cannot be deleted. Choose another one first.</li>
 </ul>
@@ -141,7 +151,7 @@
 <table>
   <tr><th>Step</th><th>What you do</th></tr>
   <tr><td><span class="step">P</span> Pilot setup</td><td>In the F3X.no menu (not in the wizard). Choose the pilot first; the selected pilot's setup is used when a model is written (step 5). The wizard opens it by itself if no profile is saved. Pick the switch for each function by flipping it. Default: SE Thermal/Speed, SD motor on/off, SG motor power, SH trainer/test switch, RS camber, Throttle = butterfly, T3 aileron differential, T5 V-tail differential, S1 volume. Optional: vario on/off and extra channel on/off (CH8, −100 % off / +100 % on). The scroll wheel always rests on Next/Save, so ENTER keeps the choice shown.</td></tr>
-  <tr><td><span class="step">0</span> Model config</td><td>2 or 4 wing servos, cross tail, V-tail or flying wing (0–2 rudders), motor and which flight modes are used.</td></tr>
+  <tr><td><span class="step">0</span> Model config</td><td>2 or 4 wing servos, cross tail, V-tail or flying wing (0–2 rudders), motor, <strong>Motor control</strong> (switch or throttle stick) and which flight modes are used.</td></tr>
   <tr><td><span class="step">1</span> Servo direction</td><td>Hold the trainer/test switch (SH): all surfaces should go down, the rudder to the right. Press “Reverse” where it goes the wrong way.</td></tr>
   <tr><td><span class="step">2</span> Center</td><td>Set each surface neutral with S1/S2. Normal surfaces use PPM center (±500 µs). Flaps use subtrim, and above 100 % it continues in PPM center (up to approx. ±195 %), because the flap neutral can be far towards one end.</td></tr>
   <tr><td><span class="step">3</span> Endpoints</td><td>One side at a time. The first time, the servo only goes 20 % out from neutral, so it does not hit a stop. Adjust out to the mechanical stop. Above 100 % needs Extended limits.</td></tr>

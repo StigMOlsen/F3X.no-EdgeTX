@@ -775,7 +775,16 @@ return function(L, STD, W, S)
       local pw = prof.motor_pwr and L.ctrl(prof.motor_pwr.ctrl)
       local list = {}
       local warn = "HOLD THE MODEL. Keep clear of the propeller."
-      for i, n in ipairs({ "Low", "Medium", "Full" }) do
+      local stick = S.motorStick(st.cfg)
+      if stick then
+        list[1] = {
+          label = "Motor max", min = 20, max = 100, span = 40,
+          hint = { "Motor power with the throttle stick fully up.", warn },
+          get = function() return st.adj.stickMax or 100 end,
+          set = function(_, v) st.adj.stickMax = v; S.writeCurve(st.cfg, prof, st, C.motor) end,
+        }
+      end
+      for i, n in ipairs(stick and {} or { "Low", "Medium", "Full" }) do
         list[#list + 1] = {
           label = "Motor " .. n, min = 0, max = 100, span = 50,
           hint = { (pw and ("Set " .. pw.label .. " to " .. n .. ", ") or "") .. "motor switch on.", warn },
@@ -954,7 +963,7 @@ return function(L, STD, W, S)
       expo("ail", "Expo aileron", { "ailL", "ailR" })
       expo("ele", "Expo elevator", S.elevRoles(st.cfg))
       if #S.rudRoles(st.cfg) > 0 then expo("rud", "Expo rudder", S.rudRoles(st.cfg)) end
-      if not S.isWing(st.cfg) and prof.crow and L.ctrl(prof.crow.ctrl) then
+      if S.crowCtrl(st.cfg, prof) then
         expo("crow", "Expo butterfly", { "ailL", "ailR", "flapL", "flapR" }, true)
       end
       return list
@@ -974,10 +983,12 @@ return function(L, STD, W, S)
   function A.menuScreen()
     local s = {}
     -- Flyvende vinge har ikke butterfly, høyderorskompensasjon, camber eller kikkflapp
-    local function hasCrow(st) return not S.isWing(st.cfg) end
+    local function noWing(st) return not S.isWing(st.cfg) end
+    -- Butterfly finnes ikke når Throttle-stikka styrer motoren, eller piloten ikke har valgt en kontroll
+    local function hasCrow(st, prof) return S.crowCtrl(st.cfg, prof) ~= nil end
     -- 4. felt: farlig i lufta (testmikser låser rorene, eller hele oppsettet kan skrives på nytt)
     local items = {
-      { "Thermal / Speed per surface", camberScreen, hasCrow, true },
+      { "Thermal / Speed per surface", camberScreen, noWing, true },
       { "Butterfly (crow)", crowScreen, hasCrow },
       { "Elevator with butterfly (curve)", eleCompScreen, hasCrow, true },
       { "Elevator with butterfly in the air", A.eleAirScreen, hasCrow },
@@ -985,7 +996,7 @@ return function(L, STD, W, S)
         return perFMScreen("ailRud", "Aileron -> rudder", "Ail -> Rud", { "Give aileron and watch the rudder." }, 100,
           nil, S.rudRoles(W.state().cfg))
       end, function(st) return #S.rudRoles(st.cfg) > 0 end },
-      { "Snap flap (per FM)", snapScreen, hasCrow },
+      { "Snap flap (per FM)", snapScreen, noWing },
       { "Differential and expo", diffScreen, nil, true },
       { "Aileron -> flaps (per FM)", ailFlapScreen, function(st) return st.cfg.wing >= 4 end, true },
       { "Motor: level and elevator", motorScreen, function(st) return st.cfg.motor end },
@@ -1005,7 +1016,7 @@ return function(L, STD, W, S)
       L.header("6 - Adjust", fmName(currentFM()))
       local lock = W.locked()
       for i, it in ipairs(items) do
-        local en = (not it[3] or it[3](s.st)) and not (lock and it[4])
+        local en = (not it[3] or it[3](s.st, s.prof)) and not (lock and it[4])
         L.btn(list, 20, 56 + (i - 1) * 31, 500, 28, it[1], en and open(it) or nil, { left = true, icon = true })
       end
       if lock then
@@ -1265,7 +1276,8 @@ return function(L, STD, W, S)
       L.header("8 - Checklist", A.checkDone(s.st) .. " / " .. #A.CHECKS)
       for i, c in ipairs(A.CHECKS) do
         local on = s.st.check[c[1]]
-        L.btn(list, 20, 56 + (i - 1) * 35, 520, 32, (on and "[x]  " or "[ ]  ") .. c[2], function()
+        L.btn(list, 20, 56 + (i - 1) * 35, 520, 32, (on and "[x]  " or "[ ]  ") ..
+          (c[1] == "swwarn" and S.motorStick(s.st.cfg) and "Throttle warning on, motor switch Off at start" or c[2]), function()
           s.st.check[c[1]] = not s.st.check[c[1]] or nil
           W.saveState()
         end, { left = true, color = on and L.C.off or nil })

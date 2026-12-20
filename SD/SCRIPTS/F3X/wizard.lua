@@ -241,6 +241,7 @@ return function(L, STD, P)
       local cfg = st.cfg
       local ready = cfg ~= nil and s.prof ~= nil
       local motor = cfg and cfg.motor
+      local hasTest = s.prof and s.prof.test and s.prof.test.ctrl ~= nil   -- pilot laget fra grunnen av
       local d = st.done
       local lock = W.locked()
       -- Alle stegene unntatt 6 er farlige i lufta: sperret, og lukkes hvis sperren slår inn
@@ -250,7 +251,7 @@ return function(L, STD, P)
       local old = s.stale   -- modellen er ikke skrevet med dette: bare 5 og 8 er åpne
       local rows = {
         { "0   Modell Config", cfg and "" or "ikke satt", pushW(W.configScreen), s.prof ~= nil },
-        { "1   Servoretning", d.dir and "ferdig" or "-", pushW(W.dirScreen), ready },
+        { "1   Servoretning", d.dir and "ferdig" or "-", pushW(W.dirScreen), ready and hasTest },
         { "2   Senter (PPM-senter)", d.center and "ferdig" or "-", pushW(W.centerScreen), ready and d.dir },
         { "3   Endepunkter", d.limits and "ferdig" or "-", pushW(W.limitScreen), ready and d.center },
         { "4   Utslag / rates", d.rates and "ferdig" or (d.limits and "-" or "gjør 3 først"), push(W.A.ratesScreen),
@@ -291,6 +292,8 @@ return function(L, STD, P)
           or "Modellen er skrevet med et annet pilotoppsett enn det som er valgt nå.", SMLSIZE, L.C.warn)
       elseif not cfg then
         L.text(20, 340, "Sett flykonfigurasjonen (0) før de andre stegene.", SMLSIZE, L.C.dim)
+      elseif not hasTest then
+        L.text(20, 340, "Velg Lære-/testbryter i F3X.no -> Pilotoppsett. Steg 1 trenger den.", SMLSIZE, L.C.warn)
       elseif not d.mix then
         L.text(20, 340, "Kjør 1-4 og skriv oppsettet (5). Juster deretter i 6.", SMLSIZE, L.C.dim)
       else
@@ -321,6 +324,9 @@ return function(L, STD, P)
     { key = "tail", label = "Hale", values = { "X", "V", "W" }, text = function(v)
       return v == "W" and "Flyvende vinge" or v == "V" and "V-hale" or "Kryss" end },
     { key = "motor", label = "Motor", values = { true, false }, text = yesno },
+    -- Per modell: bryteren i pilotoppsettet, eller Throttle-stikka (da er bryteren sikkerhetsbryter)
+    { key = "motorCtl", label = "Motorstyring", motorOnly = true, values = { "switch", "stick" }, text = function(v)
+      return v == "stick" and "Throttle-stikke" or "Bryter" end },
     { key = "thermal", label = "Thermal (FM4)", values = { true, false }, text = yesno },
     { key = "speed", label = "Speed (FM3)", values = { true, false }, text = yesno },
     { key = "launch", label = "Launch (FM2)", values = { true, false }, text = yesno },
@@ -370,6 +376,12 @@ return function(L, STD, P)
         st.rates, st.adj, st.cal = k.rates, k.adj, k.cal
         st.kept[to] = nil
       end
+      -- Annen motorstyring: oppsettet må skrives for hånd (5), og failsafe settes og testes på nytt
+      if old and (old.motorCtl == "stick") ~= (s.cfg.motorCtl == "stick") then
+        st.done.mix = nil
+        if st.check then st.check.failsafe, st.check.swwarn = nil, nil end
+        st.fsSaved = nil
+      end
       local moved = P.channelSig(s.ch) ~= P.channelSig(st.ch)
       if moved then st.done = {} end
       st.cfg, st.ch = s.cfg, s.ch
@@ -388,11 +400,11 @@ return function(L, STD, P)
       local rows = {}
       for _, o in ipairs(CFG_OPTS) do
         local w = s.cfg.tail == "W"
-        if not (o.wingOnly and not w) and not (o.tailOnly and w) then rows[#rows + 1] = o end
+        if not (o.wingOnly and not w) and not (o.tailOnly and w) and not (o.motorOnly and not s.cfg.motor) then rows[#rows + 1] = o end
       end
       for i, o in ipairs(rows) do
         -- 40 px per rad: luft mellom nederste rad og knapperaden, så de er lette å treffe
-        L.btn(list, 20, 56 + (i - 1) * 40, 470, 36, o.label, function() cycle(o) end,
+        L.btn(list, 20, 56 + (i - 1) * (#rows > 8 and 39 or 40), 470, #rows > 8 and 35 or 36, o.label, function() cycle(o) end,
           { left = true, right = o.text(s.cfg[o.key]) })
       end
       W.plane(s.cfg, { x = 505, y = 70, w = 285 })
