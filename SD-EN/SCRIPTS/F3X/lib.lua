@@ -691,6 +691,35 @@ function L.header(title, sub, noPilot)
     if L.textSize(sub, 0) <= right - 15 - left then lcd.drawText(right, 13, sub, RIGHT + L.C.headText)
     else lcd.drawText(right, 16, sub, SMLSIZE + RIGHT + L.C.headText) end
   end
+  return right
+end
+
+-- Hovedmenyen: pilotnavnet til venstre, modellnavnet 30 % inn fra venstre og sub til høyre.
+-- Navn som ikke får plass, kortes av. Uten pilot står "F3X.no" der pilotnavnet skulle stått.
+local function cut(t, font, room)
+  while #t > 1 and L.textSize(t, font) > room do t = string.gsub(string.sub(t, 1, -2), "[\192-\255]$", "") end
+  return t
+end
+function L.menuHeader(sub)
+  local right = L.header("", nil, true)
+  local mx = math.floor(L.W * 0.3)
+  local pilot = L.pilotName() or "F3X.no"
+  local pf = L.textSize(pilot, MIDSIZE) <= mx - 30 and MIDSIZE or 0
+  lcd.drawText(15, pf == MIDSIZE and 7 or 13, cut(pilot, pf, mx - 30), pf + L.C.headText)
+  local info = model.getInfo and model.getInfo()
+  local name = info and info.name or ""
+  local subW = sub and L.textSize(sub, SMLSIZE) or 0
+  local room = right - mx - (sub and subW + 20 or 0)
+  if name ~= "" and room > 40 then
+    local nf = L.textSize(name, MIDSIZE) <= room and MIDSIZE or 0
+    name = cut(name, nf, room)
+    lcd.drawText(mx, nf == MIDSIZE and 7 or 13, name, nf + L.C.headText)
+    mx = mx + L.textSize(name, nf)
+  end
+  if sub then
+    if L.textSize(sub, 0) <= right - 20 - mx then lcd.drawText(right, 13, sub, RIGHT + L.C.headText)
+    else lcd.drawText(right, 16, sub, SMLSIZE + RIGHT + L.C.headText) end
+  end
 end
 
 -- font: 0, BOLD, SMLSIZE, MIDSIZE, DBLSIZE (+ RIGHT/CENTER). color: L.C.*

@@ -79,7 +79,7 @@ end
 local function menu()
   local s = {}
   function s:draw(list)
-    L.header("F3X.no", OLD_RM and "Delete the folder SCRIPTS/RM on the SD card" or "Glidertool")
+    L.menuHeader(OLD_RM and "Delete the folder SCRIPTS/RM on the SD card" or "Glidertool")
     local step = math.min(84, math.floor(350 / #APPS))   -- plass over knapperaden nederst
     local lock = L.flyLocked(LOCK_LS)
     for i, a in ipairs(APPS) do
