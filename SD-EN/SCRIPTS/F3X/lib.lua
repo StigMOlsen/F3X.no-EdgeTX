@@ -665,61 +665,48 @@ function L.pilotName()
   return pilotCache or nil
 end
 
--- Pilotnavnet står rett til venstre for midten. noPilot: skjermer som gjelder en annen pilot
-function L.header(title, sub, noPilot)
-  lcd.drawFilledRectangle(0, 0, L.W, 50, L.C.head)
-  lcd.drawText(15, 7, title, MIDSIZE + L.C.headText)
-  L.image("f3x_head.png", L.W - 12 - L.LOGO_W, 6)
-  local bl = L.txBatt(L.W - 12 - L.LOGO_W - 28)
-  local right = bl < L.W - 40 - L.LOGO_W and bl - 24 or L.W - 26 - L.LOGO_W
-  local left = 15 + L.textSize(title, MIDSIZE)
-  local mid = math.floor(L.W / 2) - 10
-  local name = not noPilot and L.pilotName()
-  -- Får ikke teksten til høyre plass ved siden av navnet, vises bare teksten
-  if name and not (sub and L.textSize(sub, SMLSIZE) > right - 15 - mid) then
-    local room = mid - left - 15
-    local font = L.textSize(name, 0) <= room and 0 or SMLSIZE
-    local n = name
-    while #n > 1 and L.textSize(n, font) > room do n = string.gsub(string.sub(n, 1, -2), "[\192-\255]$", "") end
-    if #n > 2 or n == name then
-      left = mid
-      lcd.drawText(mid, font == 0 and 13 or 16, n, font + RIGHT + L.C.headText)
-    end
-  end
-  if sub then
-    -- mindre skrift hvis teksten ellers når inn i tittelen eller navnet
-    if L.textSize(sub, 0) <= right - 15 - left then lcd.drawText(right, 13, sub, RIGHT + L.C.headText)
-    else lcd.drawText(right, 16, sub, SMLSIZE + RIGHT + L.C.headText) end
-  end
-  return right
-end
-
--- Hovedmenyen: pilotnavnet til venstre, modellnavnet 30 % inn fra venstre og sub til høyre.
--- Navn som ikke får plass, kortes av. Uten pilot står "F3X.no" der pilotnavnet skulle stått.
+-- Topplinjen er lik på alle skjermer: pilotnavnet til venstre, modellnavnet 30 % inn fra venstre
+-- og flymodusen til høyre (foran TX-batteriet og logoen). Skjermene har ingen egen tittel lenger;
+-- tittelen og teksten tas imot for at kallene skal virke som før, men tegnes ikke. Testene på PC
+-- finner skjermene på tittelen gjennom F3X_TEST_TITLE, som ikke finnes på radioen.
+-- Navn som ikke får plass, får mindre skrift eller kortes av. Uten pilotoppsett står "F3X.no" der.
 local function cut(t, font, room)
   while #t > 1 and L.textSize(t, font) > room do t = string.gsub(string.sub(t, 1, -2), "[\192-\255]$", "") end
   return t
 end
-function L.menuHeader(sub)
-  local right = L.header("", nil, true)
+function L.fmName()
+  if not getFlightMode then return nil end
+  local ok, i, name = pcall(getFlightMode)
+  if not ok or not i then return nil end
+  return (name and name ~= "") and name or ("FM" .. i)
+end
+function L.header(title, sub)
+  if F3X_TEST_TITLE then F3X_TEST_TITLE(title, sub) end
+  lcd.drawFilledRectangle(0, 0, L.W, 50, L.C.head)
+  L.image("f3x_head.png", L.W - 12 - L.LOGO_W, 6)
+  local bl = L.txBatt(L.W - 12 - L.LOGO_W - 28)
+  local right = bl < L.W - 40 - L.LOGO_W and bl - 24 or L.W - 26 - L.LOGO_W
   local mx = math.floor(L.W * 0.3)
-  local pilot = L.pilotName() or "F3X.no"
-  local pf = L.textSize(pilot, MIDSIZE) <= mx - 30 and MIDSIZE or 0
-  lcd.drawText(15, pf == MIDSIZE and 7 or 13, cut(pilot, pf, mx - 30), pf + L.C.headText)
+  local function draw(x, t, room)
+    local f = L.textSize(t, MIDSIZE) <= room and MIDSIZE or 0
+    t = cut(t, f, room)
+    lcd.drawText(x, f == MIDSIZE and 7 or 13, t, f + L.C.headText)
+    return L.textSize(t, f)
+  end
+  draw(15, L.pilotName() or "F3X.no", mx - 30)
+  local fm = L.fmName()
+  local fmW = 0
+  if fm then
+    local f = L.textSize(fm, MIDSIZE) <= right - mx - 120 and MIDSIZE or 0
+    fm = cut(fm, f, math.max(40, right - mx - 120))
+    fmW = L.textSize(fm, f)
+    lcd.drawText(right, f == MIDSIZE and 7 or 13, fm, f + RIGHT + L.C.headText)
+  end
   local info = model.getInfo and model.getInfo()
   local name = info and info.name or ""
-  local subW = sub and L.textSize(sub, SMLSIZE) or 0
-  local room = right - mx - (sub and subW + 20 or 0)
-  if name ~= "" and room > 40 then
-    local nf = L.textSize(name, MIDSIZE) <= room and MIDSIZE or 0
-    name = cut(name, nf, room)
-    lcd.drawText(mx, nf == MIDSIZE and 7 or 13, name, nf + L.C.headText)
-    mx = mx + L.textSize(name, nf)
-  end
-  if sub then
-    if L.textSize(sub, 0) <= right - 20 - mx then lcd.drawText(right, 13, sub, RIGHT + L.C.headText)
-    else lcd.drawText(right, 16, sub, SMLSIZE + RIGHT + L.C.headText) end
-  end
+  local room = right - mx - (fm and fmW + 20 or 0)
+  if name ~= "" and room > 40 then draw(mx, name, room) end
+  return right
 end
 
 -- font: 0, BOLD, SMLSIZE, MIDSIZE, DBLSIZE (+ RIGHT/CENTER). color: L.C.*
