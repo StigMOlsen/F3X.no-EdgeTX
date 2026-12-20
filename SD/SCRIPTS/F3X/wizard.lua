@@ -9,11 +9,29 @@ return function(L, STD, P)
   local V = STD.values
   local st = { done = {} }
 
+  -- Hører fremdriften til denne modellen? Steg 0 setter alltid navn på kanalene, så en modell uten
+  -- navn på noen av dem er ny: den har bare fått filnavnet (eller navnet) til en slettet modell.
+  -- EdgeTX legger standardmikser i nye modeller, så «ingen mikser» er ikke nok.
+  local function otherModel(t)
+    if not t.cfg then return false end
+    P.applyChannels(t.ch or P.channelsFromSig(t.chSig, t.auxCh))
+    for _, c in ipairs(W.channels(t.cfg, true)) do
+      local ok, o = pcall(model.getOutput, c.ch - 1)
+      if not ok or not o or (o.name or "") ~= "" then return false end
+    end
+    return true
+  end
+
   local function loadState()
     local key, nameKey = L.modelKey(), L.modelNameKey()
     st = L.load(key)
-    if not st and key ~= nameKey then
+    if st and otherModel(st) then
+      L.save("old_" .. key, st)   -- legges til side, ingenting slettes
+      st = {}
+      L.toast("Ny modell: veiviseren starter på nytt")
+    elseif not st and key ~= nameKey then
       st = L.load(nameKey)   -- eldre fremdrift etter navn, eller kopi med samme navn
+      if st and otherModel(st) then st = nil end
       if st then L.save(key, st) end
     end
     st = st or {}
