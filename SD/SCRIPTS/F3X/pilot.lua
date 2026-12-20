@@ -97,10 +97,11 @@ return function(L, STD)
   end
 
   -- Modellens kanaler gjelder hele veiviseren: skriv dem inn i STD.ch.
-  -- V-hale bruker kanalene til Elev og Rud.
+  -- V-hale og to sideror på flyvende vinge bruker kanalene til Elev og Rud.
   function P.applyChannels(m)
     for k, v in pairs(CH_DEFAULT) do STD.ch[k] = (m and m[k]) or v end
     STD.ch.vL, STD.ch.vR = STD.ch.elev, STD.ch.rud
+    STD.ch.rudL, STD.ch.rudR = STD.ch.elev, STD.ch.rud   -- flyvende vinge med to sideror
   end
 
   -- Kort tekst som endres når rorene flyttes. Ekstra av/på-kanal er ikke med: å flytte den
@@ -445,8 +446,14 @@ return function(L, STD)
   -- en rad = neste kanal (rundt til CH1 etter chMax). Ror som deler kanal vises rødt, og da
   -- kan de ikke lagres. onDone(kanaler) kalles ved OK.
 
-  function P.channelScreen(ch, onDone)
+  function P.channelScreen(ch, onDone, cfg)
     local s = {}
+    -- Flyvende vinge: egne navn på radene, og rader som ikke er i bruk merkes
+    local lab, off = {}, {}
+    if cfg and cfg.tail == "W" then
+      lab = { ailL = "Elevon V", ailR = "Elevon H", elev = "Sideror V", rud = cfg.rud == 2 and "Sideror H" or "Sideror" }
+      off = { flapL = true, flapR = true, elev = cfg.rud ~= 2, rud = (cfg.rud or 0) == 0 }
+    end
     local work = L.copy(ch)
 
     function s:draw(list)
@@ -458,9 +465,9 @@ return function(L, STD)
       for i, r in ipairs(STD.chRoles) do
         local col = (i <= half) and 0 or 1
         local row = (i <= half) and (i - 1) or (i - 1 - half)
-        L.btn(list, 10 + col * 395, 58 + row * 50, 385, 44, r.label, function()
+        L.btn(list, 10 + col * 395, 58 + row * 50, 385, 44, lab[r.key] or r.label, function()
           work[r.key] = work[r.key] % STD.chMax + 1
-        end, { left = true, right = "CH" .. work[r.key], warn = clash[r.key] })
+        end, { left = true, right = (off[r.key] and "(ikke i bruk)  " or "") .. "CH" .. work[r.key], warn = clash[r.key] })
       end
       local y = 58 + half * 50 + 6
       if next(clash) then

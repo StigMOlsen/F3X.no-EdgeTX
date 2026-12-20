@@ -55,8 +55,11 @@ return function(L, STD, P)
         or ((r == "flapL" or r == "flapR") and cfg.wing >= 4)
         or ((r == "tipL" or r == "tipR") and cfg.wing >= 6)
         or ((r == "elev" or r == "rud") and cfg.tail == "X")
+        or (r == "rud" and cfg.tail == "W" and cfg.rud == 1)
+        or ((r == "rudL" or r == "rudR") and cfg.tail == "W" and cfg.rud == 2)
         or ((r == "vL" or r == "vR") and cfg.tail == "V")
-      if use and STD.ch[r] then list[#list + 1] = { role = r, ch = STD.ch[r], name = STD.names[r] } end
+      if use and STD.ch[r] then list[#list + 1] = { role = r, ch = STD.ch[r],
+        name = (cfg.tail == "W" and STD.wingNames[r]) or STD.names[r] } end
     end
     if withMotor and cfg.motor then
       list[#list + 1] = { role = "motor", ch = STD.ch.motor, name = STD.names.motor }
@@ -112,7 +115,9 @@ return function(L, STD, P)
     local hits = G.plane(cfg, x, y, w, { color = o.color, ch = chmap, active = o.active })
     if o.caption ~= false then
       L.text(x + math.floor(w / 2), y + math.floor(w * 0.70) + 6,
-        o.caption or ((cfg.tail == "V" and "V-hale" or "Kryss-hale") .. " - " .. cfg.wing .. " vingeservoer" ..
+        o.caption or (cfg.tail == "W" and ("Flyvende vinge - " .. (cfg.rud or 0) .. " sideror" ..
+          (cfg.motor and " - motor" or "")))
+          or ((cfg.tail == "V" and "V-hale" or "Kryss-hale") .. " - " .. cfg.wing .. " vingeservoer" ..
           (cfg.motor and " - motor" or "")), SMLSIZE + CENTER, L.C.dim)
     end
     return hits
@@ -143,7 +148,7 @@ return function(L, STD, P)
   end
 
   local function lr(role)   -- negativ retning for rollen, etter konvensjonen
-    if role == "rud" then return "HØYRE", "VENSTRE" end
+    if role == "rud" or role == "rudL" or role == "rudR" then return "HØYRE", "VENSTRE" end
     return "NED", "OPP"
   end
 
@@ -273,16 +278,19 @@ return function(L, STD, P)
   -- Steg 0: flykonfigurasjon
 
   local CFG_OPTS = {
-    { key = "wing", label = "Vingeservoer", values = { 2, 4 }, text = function(v)
+    -- Flyvende vinge har alltid 2 elevons: raden viser antall sideror i stedet
+    { key = "rud", label = "Sideror", wingOnly = true, values = { 0, 1, 2 }, text = function(v)
+      return v == 2 and "2 (CH" .. STD.ch.rudL .. " og CH" .. STD.ch.rudR .. ")" or v == 1 and "1 (CH" .. STD.ch.rud .. ")" or "Ingen" end },
+    { key = "wing", label = "Vingeservoer", tailOnly = true, values = { 2, 4 }, text = function(v)
       return v == 2 and "2 (ail)" or "4 (ail + flap)" end },
-    { key = "tail", label = "Hale", values = { "X", "V" }, text = function(v)
-      return v == "V" and "V-hale" or "Kryss" end },
+    { key = "tail", label = "Hale", values = { "X", "V", "W" }, text = function(v)
+      return v == "W" and "Flyvende vinge" or v == "V" and "V-hale" or "Kryss" end },
     { key = "motor", label = "Motor", values = { true, false }, text = yesno },
     { key = "thermal", label = "Thermal (FM4)", values = { true, false }, text = yesno },
     { key = "speed", label = "Speed (FM3)", values = { true, false }, text = yesno },
     { key = "launch", label = "Launch (FM2)", values = { true, false }, text = yesno },
     { key = "landing", label = "Landing (FM1)", values = { true, false }, text = yesno },
-    { key = "camberMode", label = "Camber", values = { "split", "full" }, text = function(v)
+    { key = "camberMode", label = "Camber", tailOnly = true, values = { "split", "full" }, text = function(v)
       return v == "full" and "Hele området" or "Per FM" end },
   }
 
@@ -300,13 +308,25 @@ return function(L, STD, P)
       local i = 1
       for k, v in ipairs(o.values) do if v == cur then i = k end end
       s.cfg[o.key] = o.values[i % #o.values + 1]
+      if o.key == "tail" then
+        if s.cfg.tail == "W" then
+          s.wing = s.cfg.wing
+          s.cfg.wing, s.cfg.rud = 2, s.cfg.rud or s.rud or 0
+        elseif cur == "W" then
+          s.rud = s.cfg.rud
+          s.cfg.wing, s.cfg.rud = s.wing or STD.cfg.wing, nil
+        end
+      end
     end
 
     local function store()
       local old = st.cfg
-      if old and (old.wing ~= s.cfg.wing or old.tail ~= s.cfg.tail or old.motor ~= s.cfg.motor) then
+      if old and (old.wing ~= s.cfg.wing or old.tail ~= s.cfg.tail or old.motor ~= s.cfg.motor
+          or old.rud ~= s.cfg.rud) then
         st.done = {}   -- nye kanaler: stegene må kjøres på nytt
       end
+      -- Til eller fra flyvende vinge: utslag, camber og kalibrering fra den andre flytypen passer ikke
+      if old and (old.tail == "W") ~= (s.cfg.tail == "W") then st.rates, st.adj, st.cal = nil, nil, nil end
       local moved = P.channelSig(s.ch) ~= P.channelSig(st.ch)
       if moved then st.done = {} end
       st.cfg, st.ch = s.cfg, s.ch
@@ -322,7 +342,12 @@ return function(L, STD, P)
 
     function s:draw(list)
       L.header("0 - Flykonfigurasjon")
-      for i, o in ipairs(CFG_OPTS) do
+      local rows = {}
+      for _, o in ipairs(CFG_OPTS) do
+        local w = s.cfg.tail == "W"
+        if not (o.wingOnly and not w) and not (o.tailOnly and w) then rows[#rows + 1] = o end
+      end
+      for i, o in ipairs(rows) do
         -- 40 px per rad: luft mellom nederste rad og knapperaden, så de er lette å treffe
         L.btn(list, 20, 56 + (i - 1) * 40, 470, 36, o.label, function() cycle(o) end,
           { left = true, right = o.text(s.cfg[o.key]) })
@@ -331,7 +356,7 @@ return function(L, STD, P)
       L.text(505, 310, "Trykk på en rad for å endre.", SMLSIZE, L.C.dim)
       L.btnRow(list, {
         { "Avbryt", function() L.pop() end },
-        { "Kanaler", function() L.push(P.channelScreen(s.ch, function(ch) s.ch = ch end)) end },
+        { "Kanaler", function() L.push(P.channelScreen(s.ch, function(ch) s.ch = ch end, s.cfg)) end },
         { "Lagre", store },
       })
     end
@@ -481,7 +506,7 @@ return function(L, STD, P)
   -- nådd, mister de andre gruppene holdingen først. Uten holding følger et ror de vanlige
   -- mikserne (camber, flymodus, trim) og hopper litt når du går videre.
   local GROUP = { ailL = "L", flapL = "L", tipL = "L", ailR = "R", flapR = "R", tipR = "R",
-                  elev = "T", rud = "T", vL = "T", vR = "T" }
+                  elev = "T", rud = "T", vL = "T", vR = "T", rudL = "T", rudR = "T" }
   local function holdOrder(chs, role)
     local r = {}
     for _, x in ipairs(chs) do

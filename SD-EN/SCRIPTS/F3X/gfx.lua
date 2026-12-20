@@ -143,6 +143,24 @@ return function(L)
       vR = { { 504,606.7, 650,628.1, 650,638, 504,628 } },
     },
   }
+  -- Flyvende vinge: bakoverstrøket, 2 elevons og ingen, ett (midtfinne) eller to sideror (winglets)
+  local W_WING = { 30,392, 440,170, 560,170, 970,392, 970,462, 560,345, 440,345, 30,462 }
+  local W_FUS = { 500,96, 511,104, 518,124, 522,160, 522,330, 514,362, 500,372, 486,362, 478,330, 478,160, 482,124, 489,104 }
+  local W_CANOPY = { 500,142, 508,152, 511,172, 508,200, 500,210, 492,200, 489,172, 492,152 }
+  local W_SURF = {
+    ailL = { { 430,302, 70,424, 70,450.6, 430,347.9 } },
+    ailR = { { 570,302, 930,424, 930,450.6, 570,347.9 } },
+  }
+  local W_FIN = {
+    [1] = { { 495,300, 505,300, 506,372, 494,372 } },
+    [2] = { { 18,384, 30,384, 30,486, 18,486 }, { 970,384, 982,384, 982,486, 970,486 } },
+  }
+  local W_RUD = {
+    [1] = { rud = { { 495,372, 505,372, 505,430, 495,430 } } },
+    [2] = { rudL = { { 18,452, 30,452, 30,508, 18,508 } }, rudR = { { 970,452, 982,452, 982,508, 970,508 } } },
+  }
+  local W_LABEL = { ailL = { 250, 425 }, ailR = { 750, 425 }, rud = { 500, 440 }, rudL = { 50, 514 }, rudR = { 950, 514 } }
+
   -- Plassering av CH-teksten (midt under flaten)
   local LABEL = {
     flapL = { 380, 300 }, flapR = { 620, 300 }, ailL = { 170, 290 }, ailR = { 830, 290 },
@@ -154,17 +172,19 @@ return function(L)
   local planeCache = {}
 
   local function build(cfg, x, y, w)
-    local key = cfg.wing .. cfg.tail .. x .. "," .. y .. "," .. w
+    local isW = cfg.tail == "W"
+    local key = cfg.wing .. cfg.tail .. (cfg.rud or "") .. "/" .. x .. "," .. y .. "," .. w
     local p = planeCache[key]
     if p then return p end
     local sc = w / 960
     local ox, oy = x - 20 * sc, y - 20 * sc
     p = { sc = sc, ox = ox, oy = oy, surf = {}, hits = {} }
-    p.wing = G.spans(WING, sc, ox, oy)
-    p.fus = G.spans(FUS, sc, ox, oy)
-    p.canopy = G.spans(CANOPY, sc, ox, oy)
+    p.wingPts, p.fusPts, p.noseY = isW and W_WING or WING, isW and W_FUS or FUS, isW and 92 or 30
+    p.wing = G.spans(p.wingPts, sc, ox, oy)
+    p.fus = G.spans(p.fusPts, sc, ox, oy)
+    p.canopy = G.spans(isW and W_CANOPY or CANOPY, sc, ox, oy)
     p.stab = {}
-    for _, s in ipairs(STAB[cfg.tail] or STAB.X) do p.stab[#p.stab + 1] = { pts = s, sp = G.spans(s, sc, ox, oy) } end
+    for _, s in ipairs(isW and (W_FIN[cfg.rud] or {}) or STAB[cfg.tail] or STAB.X) do p.stab[#p.stab + 1] = { pts = s, sp = G.spans(s, sc, ox, oy) } end
     local function add(set)
       for role, list in pairs(set or {}) do
         local t = { polys = {} }
@@ -179,7 +199,7 @@ return function(L)
             if py > hy1 then hy1 = py end
           end
         end
-        local lp = (cfg.wing == 2 and LABEL2[role]) or LABEL[role]
+        local lp = (isW and W_LABEL[role]) or (cfg.wing == 2 and LABEL2[role]) or LABEL[role]
         t.lx, t.ly = floor(ox + lp[1] * sc), floor(oy + lp[2] * sc)
         -- Trykkflate: minst 44 px høy, så den er lett å treffe
         local cy = (hy0 + hy1) / 2
@@ -188,8 +208,13 @@ return function(L)
         p.surf[role] = t
       end
     end
-    add(SURF[cfg.wing])
-    add(SURF[cfg.tail])
+    if isW then
+      add(W_SURF)
+      add(W_RUD[cfg.rud])
+    else
+      add(SURF[cfg.wing])
+      add(SURF[cfg.tail])
+    end
     planeCache[key] = p
     return p
   end
@@ -202,7 +227,7 @@ return function(L)
     local p = build(cfg, x, y, w)
     local sc, ox, oy = p.sc, p.ox, p.oy
     G.fill(p.wing, C.body)
-    G.outline(WING, sc, ox, oy, C.edge)
+    G.outline(p.wingPts, sc, ox, oy, C.edge)
     for _, s in ipairs(p.stab) do
       G.fill(s.sp, C.body)
       G.outline(s.pts, sc, ox, oy, C.edge)
@@ -215,9 +240,9 @@ return function(L)
       end
     end
     G.fill(p.fus, C.body)
-    G.outline(FUS, sc, ox, oy, C.edge)
+    G.outline(p.fusPts, sc, ox, oy, C.edge)
     G.fill(p.canopy, C.canopy)
-    if cfg.motor then G.disc(ox + 500 * sc, oy + 30 * sc, math.max(2, floor(10 * sc + 0.5)), C.surf) end
+    if cfg.motor then G.disc(ox + 500 * sc, oy + p.noseY * sc, math.max(2, floor(10 * sc + 0.5)), C.surf) end
     if o.ch then
       for role, t in pairs(p.surf) do
         local ch = o.ch[role]
@@ -227,7 +252,7 @@ return function(L)
         end
       end
       if cfg.motor and o.ch.motor then
-        lcd.drawText(floor(ox + 524 * sc), floor(oy + 22 * sc), "CH" .. o.ch.motor, SMLSIZE + C.label)
+        lcd.drawText(floor(ox + 524 * sc), floor(oy + (p.noseY - 8) * sc), "CH" .. o.ch.motor, SMLSIZE + C.label)
       end
     end
     return p.hits

@@ -20,8 +20,6 @@ return function(L, STD, W, S)
   -- Rorene som vises oransje på flyfiguren (de som ikke finnes i konfigurasjonen hoppes over)
   local AIL_ROLES = { "ailL", "ailR", "tipL", "tipR" }
   local FLAP_ROLES = { "flapL", "flapR" }
-  local ELEV_ROLES = { "elev", "vL", "vR" }
-  local RUD_ROLES = { "rud", "vL", "vR" }
 
   local function used(fm, list)
     for _, f in ipairs(list) do if f == fm then return true end end
@@ -323,7 +321,7 @@ return function(L, STD, W, S)
           L.tmpAdd(r.ch, MAX, r.sign * r.sd * v, 0)
         end
         list[#list + 1] = {
-          label = r.label, min = 0, max = 100, span = 50, roles = { r.role },
+          label = r.label, min = 0, max = 100, span = 50, roles = { r.role }, rate = r,
           hint = { "Roret står som ved " .. r.stick .. " fullt ut.", "Juster utslaget med potten. 100 % = endepunktet." },
           get = function() return S.rate(st, r.role, r.f, r.sd) end,
           set = function(_, v) st.rates[r.key] = v; show(v) end,
@@ -331,6 +329,14 @@ return function(L, STD, W, S)
         }
       end
       return list
+    end
+
+    -- Elevons: balanseror og høyderor deler vandringen
+    function def.info(s, e, x, y)
+      local sum = S.elevonSum(s.st, e.rate, s.val)
+      if not sum then return end
+      L.text(x, y - 12, "Balanseror + høyderor samme vei: " .. sum .. " %", SMLSIZE, sum > 100 and L.C.warn or L.C.dim)
+      if sum > 100 then L.text(x, y + 8, "Over 100 %: roret når endestopp.", SMLSIZE, L.C.warn) end
     end
 
     def.leave = clearAll
@@ -547,7 +553,7 @@ return function(L, STD, W, S)
       for i = 1, 7 do
         list[i] = {
           label = "Punkt " .. i .. "  (" .. crowC.label .. " " .. XS[i] .. " %)", min = -100, max = 100, span = 50,
-          fmt = updown, roles = ELEV_ROLES,
+          fmt = updown, roles = S.elevRoles(st.cfg),
           graph = function(v)
             local pts = {}
             for j = 1, 7 do pts[j] = { XS[j], j == i and v or st.adj.eleComp[j] } end
@@ -778,7 +784,7 @@ return function(L, STD, W, S)
         }
       end
       list[#list + 1] = {
-        label = "Motor -> høyderor", min = -30, max = 30, span = 15, fmt = updown, roles = ELEV_ROLES,
+        label = "Motor -> høyderor", min = -30, max = 30, span = 15, fmt = updown, roles = S.elevRoles(st.cfg),
         hint = { "Høyderor ved full motor (+ = opp).", "Skaleres med motorkraften." },
         get = function() return st.adj.motorEle end,
         set = function(_, v) st.adj.motorEle = v; S.applyMotorEle(st) end,
@@ -872,7 +878,7 @@ return function(L, STD, W, S)
       return (prof.difftrim and L.trimSource(prof.difftrim.trim)) ~= nil
     end
     def.toggle = {
-      show = function(st, prof) return hasDiff(prof) or (st and st.cfg and st.cfg.thermal) end,
+      show = function(st, prof) return hasDiff(prof) or (st and st.cfg and st.cfg.thermal and not S.isWing(st.cfg)) end,
       label = function() return mode == "expo" and "Differensial" or "Expo" end,
       fn = function() mode = mode == "expo" and "diff" or "expo"; def.title = TITLE[mode] end,
     }
@@ -895,7 +901,7 @@ return function(L, STD, W, S)
         entry("ail", "diffTrim", prof.difftrim, "Aileron-differensial", { "ailL", "ailR" }, "aileron", "Vinge")
         -- Differensial etter camber i Termikk (Stig 2026-11-25): satt ved min og maks camber,
         -- lineært imellom. Vises som total differensial (steg 4 + ekstra); T3 kommer i tillegg.
-        if st.cfg.thermal then
+        if st.cfg.thermal and not S.isWing(st.cfg) then
           local base = S.baseDiff(st)
           local hasCam = prof.camber and L.ctrl(prof.camber.ctrl)
           local function cam(key, label, other)
@@ -946,9 +952,9 @@ return function(L, STD, W, S)
         }
       end
       expo("ail", "Expo aileron", { "ailL", "ailR" })
-      expo("ele", "Expo høyderor", ELEV_ROLES)
-      expo("rud", "Expo sideror", RUD_ROLES)
-      if prof.crow and L.ctrl(prof.crow.ctrl) then
+      expo("ele", "Expo høyderor", S.elevRoles(st.cfg))
+      if #S.rudRoles(st.cfg) > 0 then expo("rud", "Expo sideror", S.rudRoles(st.cfg)) end
+      if not S.isWing(st.cfg) and prof.crow and L.ctrl(prof.crow.ctrl) then
         expo("crow", "Expo butterfly", { "ailL", "ailR", "flapL", "flapR" }, true)
       end
       return list
@@ -967,17 +973,19 @@ return function(L, STD, W, S)
 
   function A.menuScreen()
     local s = {}
+    -- Flyvende vinge har ikke butterfly, høyderorskompensasjon, camber eller kikkflapp
+    local function hasCrow(st) return not S.isWing(st.cfg) end
     -- 4. felt: farlig i lufta (testmikser låser rorene, eller hele oppsettet kan skrives på nytt)
     local items = {
-      { "Termikk / Speed per ror", camberScreen, nil, true },
-      { "Butterfly (crow)", crowScreen },
-      { "Høyderor ved butterfly (kurve)", eleCompScreen, nil, true },
-      { "Høyderor ved butterfly i lufta", A.eleAirScreen },
+      { "Termikk / Speed per ror", camberScreen, hasCrow, true },
+      { "Butterfly (crow)", crowScreen, hasCrow },
+      { "Høyderor ved butterfly (kurve)", eleCompScreen, hasCrow, true },
+      { "Høyderor ved butterfly i lufta", A.eleAirScreen, hasCrow },
       { "Aileron -> sideror (per FM)", function()
         return perFMScreen("ailRud", "Aileron -> sideror", "Ail -> Rud", { "Gi aileron og se på sideroret." }, 100,
-          nil, RUD_ROLES)
-      end },
-      { "Kikkflapp (per FM)", snapScreen },
+          nil, S.rudRoles(W.state().cfg))
+      end, function(st) return #S.rudRoles(st.cfg) > 0 end },
+      { "Kikkflapp (per FM)", snapScreen, hasCrow },
       { "Differensial og expo", diffScreen, nil, true },
       { "Aileron -> flaps (per FM)", ailFlapScreen, function(st) return st.cfg.wing >= 4 end, true },
       { "Motor: nivå og høyderor", motorScreen, function(st) return st.cfg.motor end },

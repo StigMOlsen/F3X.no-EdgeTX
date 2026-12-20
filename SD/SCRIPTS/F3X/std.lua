@@ -14,7 +14,7 @@ return {
   -- Kanalene kan endres per modell i steg 0 (st.ch; P.applyChannels skriver over ch).
   -- aux: valgfri av/på-kanal (f.eks. VifFly2), bare i bruk når piloten har valgt en bryter.
   -- Tip-servoer (6 vingeservoer) er tatt ut 2026-10-28: ikke i bruk i oppsettet ennå.
-  ch = { ailL = 1, flapL = 2, elev = 3, rud = 4, vL = 3, vR = 4, flapR = 5, ailR = 6,
+  ch = { ailL = 1, flapL = 2, elev = 3, rud = 4, vL = 3, vR = 4, rudL = 3, rudR = 4, flapR = 5, ailR = 6,
          motor = 7, aux = 8 },
   -- Rorene i kanaloppsettet (steg 0), i visningsrekkefølge
   chRoles = { { key = "ailL", label = "Ail V" }, { key = "flapL", label = "Flap V" },
@@ -24,10 +24,14 @@ return {
   chMax = 16,   -- høyeste kanal som kan velges (CH17-21 er virtuelle kanaler)
   names = { ailL = "Ail V", flapL = "Flap V", flapR = "Flap H", ailR = "Ail H",
             elev = "Elev", rud = "Rud", vL = "V-V", vR = "V-H",
+            rudL = "Rud V", rudR = "Rud H",
             motor = "Motor", aux = "Ekstra", tipL = "Tip V", tipR = "Tip H" },
 
+  -- Flyvende vinge (hale «W», Stig 2026-12-20): ailL/ailR er elevons, 0-2 sideror
+  wingNames = { ailL = "Elvn V", ailR = "Elvn H" },
+
   -- Rekkefølge i senter og endepunkter (steg 2 og 3)
-  order = { "flapL", "flapR", "ailL", "ailR", "tipL", "tipR", "elev", "rud", "vL", "vR" },
+  order = { "flapL", "flapR", "ailL", "ailR", "tipL", "tipR", "elev", "rud", "vL", "vR", "rudL", "rudR" },
 
   -- Standard flykonfig (steg 0)
   -- camberMode: "split" = camber-kontrollen er bare Termikk-slider i Termikk og bare
@@ -95,6 +99,7 @@ return {
     camberFlap = 15, camberAil = 10,   -- % camber ved full Termikk/Speed
     crowFlap = 60, crowAil = 40,       -- % ved full crow
     vtailEle = 70, vtailRud = 50,      -- % V-hale-miks
+    elvnAil = 50, elvnEle = 50,        -- % elevons: summen går aldri over 100 % som standard
     motorUp = 3, motorDown = 1,        -- tideler sekund, myk start/stopp (80 % ned fra 15/5, 2026-10-28)
     -- Motorkanalens endepunkter i 0,1 %: 100 % = 512 µs fra 1500, så -97,1 % = 1003 µs (motor av)
     -- og +97,3 % = 1998 µs (full). Settes ved ESC-kalibrering og hver gang oppsettet skrives.

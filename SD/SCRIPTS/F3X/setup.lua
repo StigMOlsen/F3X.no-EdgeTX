@@ -18,13 +18,28 @@ return function(L, STD, W)
     ailL = { { "ail", -1 } }, ailR = { { "ail", 1 } }, tipL = { { "ail", -1 } }, tipR = { { "ail", 1 } },
     elev = { { "ele", -1 } }, rud = { { "rud", -1 } },
     vL = { { "ele", -1 }, { "rud", 1 } }, vR = { { "ele", -1 }, { "rud", -1 } },
+    rudL = { { "rud", -1 } }, rudR = { { "rud", -1 } },
   }
-  local RUD_SIGN = { rud = -1, vL = 1, vR = -1 }
+  -- Flyvende vinge: balanseror og høyderor på samme ror (elevons)
+  local ELEVON = { ailL = { { "ail", -1 }, { "ele", -1 } }, ailR = { { "ail", 1 }, { "ele", -1 } } }
+  local function isWing(cfg) return cfg ~= nil and cfg.tail == "W" end
+  S.isWing = isWing
+  local function funcsOf(cfg, role) return (isWing(cfg) and ELEVON[role]) or FUNCS[role] or {} end
+  local RUD_SIGN = { rud = -1, vL = 1, vR = -1, rudL = -1, rudR = -1 }
   local ELEV = { elev = true, vL = true, vR = true }
   local SRC_NAMES = { ail = { "ail", "Ail", "AIL" }, ele = { "ele", "Ele", "ELE" }, rud = { "rud", "Rud", "RUD" } }
   local MIX_NAMES = { ail = "Ail", ele = "Ele", rud = "Rud" }
   local CURVE_NAMES = { flapL = "KFV", flapR = "KFH", ailL = "KAV", ailR = "KAH", tipL = "KTV", tipR = "KTH" }
-  S.WING_AIL, S.FLAPS, S.ELEV = WING_AIL, FLAPS, ELEV
+  S.WING_AIL, S.FLAPS = WING_AIL, FLAPS
+  -- Rorene som er høyderor (sideror) i denne flykonfigen
+  local function isElev(cfg, role) return ELEV[role] or (isWing(cfg) and ELEVON[role] ~= nil) end
+  local function rolesWhere(cfg, test)
+    local t = {}
+    for _, c in ipairs(W.channels(cfg, false)) do if test(c.role) then t[#t + 1] = c.role end end
+    return t
+  end
+  function S.elevRoles(cfg) return rolesWhere(cfg, function(r) return isElev(cfg, r) end) end
+  function S.rudRoles(cfg) return rolesWhere(cfg, function(r) return RUD_SIGN[r] ~= nil end) end
 
   -- Kalibrering av høyre side mot venstre (Stig 2026-11-09): mekanikken gir ofte ulikt
   -- utslag på f.eks. 50 % selv om endepunktene er like. Høyre ror får en 9-punkts
@@ -88,11 +103,12 @@ return function(L, STD, W)
   function S.rateKey(role, f, sd) return role .. "." .. f .. (sd > 0 and "+" or "-") end
 
   local function sign(role, f)
-    for _, x in ipairs(FUNCS[role] or {}) do if x[1] == f then return x[2] end end
+    for _, x in ipairs(ELEVON[role] or FUNCS[role] or {}) do if x[1] == f then return x[2] end end
     return 1
   end
 
-  function S.rateDefault(role, f, sd)
+  function S.rateDefault(role, f, sd, cfg)
+    if isWing(cfg) and ELEVON[role] then return f == "ele" and V.elvnEle or V.elvnAil end
     local out = sign(role, f) * sd
     if WING_AIL[role] then return out < 0 and V.ailDown or 100 end
     if role == "vL" or role == "vR" then return f == "ele" and V.vtailEle or V.vtailRud end
@@ -100,7 +116,7 @@ return function(L, STD, W)
   end
 
   function S.rate(st, role, f, sd)
-    return (st.rates and st.rates[S.rateKey(role, f, sd)]) or S.rateDefault(role, f, sd)
+    return (st.rates and st.rates[S.rateKey(role, f, sd)]) or S.rateDefault(role, f, sd, st.cfg)
   end
 
   local STICK = { ail = { "høyre", "venstre" }, ele = { "frem", "bak" }, rud = { "høyre", "venstre" } }
@@ -109,11 +125,13 @@ return function(L, STD, W)
   function S.rateEntries(cfg)
     local list = {}
     for _, c in ipairs(W.channels(cfg, false)) do
-      for _, f in ipairs(FUNCS[c.role] or {}) do
+      for _, f in ipairs(funcsOf(cfg, c.role)) do
         for _, sd in ipairs({ 1, -1 }) do
           local out = f[2] * sd
           local dir
-          if f[1] == "rud" and c.role == "rud" then dir = out < 0 and "høyre" or "venstre"
+          if isWing(cfg) and ELEVON[c.role] then
+            dir = (f[1] == "ele" and "høyderor " or "balanseror ") .. (out < 0 and "ned" or "opp")
+          elseif f[1] == "rud" and (c.role == "rud" or c.role == "rudL" or c.role == "rudR") then dir = out < 0 and "høyre" or "venstre"
           elseif f[1] == "rud" then dir = "sideror " .. (sd > 0 and "høyre" or "venstre")
           else dir = out < 0 and "ned" or "opp" end
           list[#list + 1] = { role = c.role, ch = c.ch, f = f[1], sd = sd, sign = f[2],
@@ -127,6 +145,14 @@ return function(L, STD, W)
 
   ----------------------------------------------------------------------
   -- Standardverdier for justeringene (meny 6)
+
+  -- Elevons: summen av balanseror og høyderor når begge går samme vei (over 100 % = endestopp).
+  -- r er en rad fra rateEntries, v er verdien som stilles. nil for andre ror.
+  function S.elevonSum(st, r, v)
+    if not (isWing(st.cfg) and ELEVON[r.role]) then return nil end
+    local other = r.f == "ail" and "ele" or "ail"
+    return v + S.rate(st, r.role, other, r.sign * r.sd * sign(r.role, other))
+  end
 
   function S.defaults(st)
     st.rates = st.rates or {}
@@ -223,7 +249,9 @@ return function(L, STD, W)
   function S.usedFMs(cfg, prof)
     local list = { 0 }
     local function has(k) local a = prof[k]; return a and a.ctrl and a.pos ~= nil end
-    if cfg.landing and prof.landing and not prof.landing.none then list[#list + 1] = 1 end
+    -- Flyvende vinge har ikke butterfly: Landing (auto) ville fulgt en stikke uten funksjon og
+    -- sperret motoren. Der finnes Landing bare på egen bryter.
+    if cfg.landing and prof.landing and not prof.landing.none and not (isWing(cfg) and prof.landing.auto) then list[#list + 1] = 1 end
     if cfg.launch and has("launch") then list[#list + 1] = 2 end
     if cfg.speed and has("speed") then list[#list + 1] = 3 end
     if cfg.thermal and has("thermal") then list[#list + 1] = 4 end
@@ -426,7 +454,7 @@ return function(L, STD, W)
 
     local crowC = prof.crow and L.ctrl(prof.crow.ctrl)
     local crowId = crowC and crowC.id
-    if not crowId then err("Fant ikke butterfly-kontrollen. Crow og Landing utelatt.") end
+    if not crowId and not isWing(cfg) then err("Fant ikke butterfly-kontrollen. Crow og Landing utelatt.") end
     local camC = prof.camber and prof.camber.ctrl and L.ctrl(prof.camber.ctrl)
     local camId = camC and camC.id
     -- Differensial-trim per funksjon: ail (T3) og rud (T5, bare V-hale)
@@ -440,8 +468,10 @@ return function(L, STD, W)
     diffTrim("ail", prof.difftrim)
     if cfg.tail == "V" then diffTrim("rud", prof.vdifftrim) end
     local landMask = useFM[1] and 2 or 0
-    p.camDiff = S.camDiffOn(st) or nil
+    p.camDiff = (not isWing(cfg) and S.camDiffOn(st)) or nil
     local roles = W.channels(cfg, false)
+    -- Flyvende vinge har bare elevons, sideror og motor: ingen butterfly, camber eller kikkflapp (Stig)
+    local wing = isWing(cfg)
     local hasRole = {}
     for _, c in ipairs(roles) do hasRole[c.role] = true end
 
@@ -459,7 +489,7 @@ return function(L, STD, W)
         add(ch, { name = "DiffT", source = trimIds[df], weight = 100, multiplex = 1, carryTrim = false })
       end
       -- Utslag per side (steg 4): x>0 og x<0 hver for seg
-      for _, f in ipairs(FUNCS[role] or {}) do
+      for _, f in ipairs(funcsOf(cfg, role)) do
         for _, sd in ipairs({ 1, -1 }) do
           add(ch, { name = MIX_NAMES[f[1]] .. (sd > 0 and "+" or "-"), source = SRC[f[1]],
             weight = f[2] * S.rate(st, role, f[1], sd), curveType = 2, curveValue = sd > 0 and 1 or 2 })
@@ -469,7 +499,7 @@ return function(L, STD, W)
       if isFlap then add(ch, { name = "AilFlp", source = chSrc(VCH.ailFlap), weight = 100 * FLAPS[role],
         curveType = 3, curveValue = C[role == "flapL" and "ailFlapL" or "ailFlapR"] + 1 }) end
       -- Differensial ved crow: mindre ned-aileron jo mer crow (aileron x crow ligger i CH21)
-      if mainAil and crowId and a.crowDiff ~= 100 then
+      if mainAil and crowId and not wing and a.crowDiff ~= 100 then
         local sDown = -WING_AIL[role]
         add(ch, { name = "CDiff", source = chSrc(VCH.crowDiff), curveType = 2, curveValue = sDown > 0 and 1 or 2,
           weight = S.crowDiffWeight(st, role) })
@@ -481,29 +511,29 @@ return function(L, STD, W)
           curveValue = -WING_AIL[role] > 0 and 1 or 2, weight = S.camDiffWeight(st, role) })
       end
       -- Mindre aileron ved crow: ganger aileron-delen over (for flaps gjøres det i CH19)
-      if mainAil and crowId then
+      if mainAil and crowId and not wing then
         add(ch, { name = "CrowR", source = crowId, weight = 100, multiplex = 1, curveType = 3,
           curveValue = C.crowRed + 1, carryTrim = false })
       end
       -- Camber fra CH20 gjennom rorets 3-punkts kurve (Termikk, Midt, Speed), av i Landing
-      if isAil or isFlap then
+      if (isAil or isFlap) and not wing then
         local slow = isFlap and V.flapSlow or 0
         add(ch, { name = "Kamb", source = chSrc(VCH.camber), weight = 100, curveType = 3, curveValue = C[role] + 1,
           flightModes = landMask, speedUp = slow, speedDown = slow })
       end
       -- Butterfly: flaps ned, ailerons opp. Uten Slow, så flaps følger stikka i takt med ailerons og EKomp.
-      if (isAil or isFlap) and crowId then
+      if (isAil or isFlap) and crowId and not wing then
         add(ch, { name = "Crow", source = crowId, weight = (isFlap and -1 or 1) * a.crow[role],
           curveType = 3, curveValue = C.crow + 1, carryTrim = false })
       end
       -- Kikkflapp (virtuell kanal, negativ = ned) med andel per ror. Ailerons bare med andel,
       -- slik at det største oppsettet (6 servoer, V-hale, alle FM) holder seg under 64 mikser.
-      if isFlap or (mainAil and a.snapShare[role] ~= 0) then
+      if isFlap or (mainAil and not wing and a.snapShare[role] ~= 0) then
         add(ch, { name = "Snap", source = chSrc(VCH.snap), weight = a.snapShare[role] })
       end
       -- Høyderor: kompensasjon for crow (læres i meny 6) og for motor
-      if ELEV[role] then
-        if crowId then add(ch, { name = "EKomp", source = crowId, weight = 100, curveType = 3,
+      if isElev(cfg, role) then
+        if crowId and not wing then add(ch, { name = "EKomp", source = crowId, weight = 100, curveType = 3,
           curveValue = C.eleComp + 1, carryTrim = false }) end
         if cfg.motor then
           local h = L.round(a.motorEle / 2)
@@ -522,7 +552,7 @@ return function(L, STD, W)
           curveType = ct, curveValue = cv }) end
       end
     end
-    perFM(VCH.snap, "Snap", SRC.ele, a.snap, 2, 2, S.SNAP_SKIP)   -- bare høyderor opp (x<0), ikke i Landing
+    if not wing then perFM(VCH.snap, "Snap", SRC.ele, a.snap, 2, 2, S.SNAP_SKIP) end   -- bare høyderor opp (x<0), ikke i Landing
     if p.crowDiff then
       add(VCH.crowDiff, { name = "CDAil", source = SRC.ail, weight = 100 })
       add(VCH.crowDiff, { name = "CDCrow", source = crowId, weight = 100, multiplex = 1, curveType = 3,
@@ -535,9 +565,11 @@ return function(L, STD, W)
         curveValue = C.camDiff + 1, carryTrim = false })
       p.outputs[VCH.camDiff] = "KDiff"
     end
-    p.outputs[VCH.snap] = "Snap"
-    perFM(VCH.ailRud, "ARud", SRC.ail, a.ailRud)
-    p.outputs[VCH.ailRud] = "AilRud"
+    if not wing then p.outputs[VCH.snap] = "Snap" end
+    if #S.rudRoles(cfg) > 0 then
+      perFM(VCH.ailRud, "ARud", SRC.ail, a.ailRud)
+      p.outputs[VCH.ailRud] = "AilRud"
+    end
     if hasRole.flapL then
       perFM(VCH.ailFlap, "AFlp", SRC.ail, a.afFM)
       if crowId then   -- mindre aileron-følging ved crow, felles for begge flaps
@@ -549,7 +581,8 @@ return function(L, STD, W)
     -- Camber-signal (-100 Termikk .. +100 Speed). «split»: kontrollen er bare Termikk-slider i
     -- Termikk og bare Speed-slider i Speed, ellers nøytral. Uten kontroll: fast Termikk/Speed per FM.
     local camMode = cfg.camberMode or "split"
-    if camId and camMode == "full" then
+    if wing then   -- ingen camber
+    elseif camId and camMode == "full" then
       add(VCH.camber, { name = "Kamb", source = camId, weight = 100, curveType = 3, curveValue = C.camT + 1,
         carryTrim = false })
     elseif camId then
@@ -562,7 +595,7 @@ return function(L, STD, W)
       if useFM[4] then add(VCH.camber, { name = "KambT", source = MAX, weight = -100, flightModes = only(4) }) end
       if useFM[3] then add(VCH.camber, { name = "KambS", source = MAX, weight = 100, flightModes = only(3) }) end
     end
-    p.outputs[VCH.camber] = "Kamb"
+    if not wing then p.outputs[VCH.camber] = "Kamb" end
 
     -- Logiske brytere
     local function sw(i) return L.lsSwitch(i) end
@@ -1015,7 +1048,7 @@ return function(L, STD, W)
   function S.applyMotorEle(st)
     local h = L.round(st.adj.motorEle / 2)
     for _, c in ipairs(W.channels(st.cfg, false)) do
-      if ELEV[c.role] then L.setMix(c.ch, "MotEle", { weight = h, offset = h }) end
+      if isElev(st.cfg, c.role) then L.setMix(c.ch, "MotEle", { weight = h, offset = h }) end
     end
   end
 

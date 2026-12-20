@@ -41,6 +41,8 @@ Start med en ny, tom modell. Veiviseren skriver over mikser på kanalene den bru
 |---|---|---|---|---|---|---|---|
 | Ail V | Flap V | Elev / V-hale V | Rud / V-hale H | Flap H | Ail H | Motor | Ekstra av/på (valgfri) |
 
+Flyvende vinge (Hale i steg 0): elevons på CH1 og CH6, ett sideror på CH4 eller to på CH3 og CH4, motor på CH7.
+
 ## Flightscreen
 
 **F3X.no → Flightscreen** under flyging: flytid fra motor på (nedtelling 10 eller 15 min, stemme
