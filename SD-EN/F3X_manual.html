@@ -122,15 +122,24 @@
 <table>
   <tr><td><strong>Flightscreen</strong></td><td>The screen while flying: flight time, motor time, countdown after motor cut and link quality, with voice and a flight log (below).</td></tr>
   <tr><td><strong>Setup wizard</strong></td><td>Sets up the model step by step (below).</td></tr>
-  <tr><td><strong>Pilot setup</strong></td><td>Switches and channels for the pilot. Applies to all models.</td></tr>
+  <tr><td><strong>Pilot setup</strong></td><td>Choose the pilot. Each pilot has their own switches and channels. The selected pilot's setup applies to all models.</td></tr>
   <tr><td><strong>Diagnostics</strong></td><td>Tests the radio's Lua functions. Run it in an empty test model. The result is saved in <code>SCRIPTS/F3X/DATA/diag.lua</code>.</td></tr>
 </table>
+
+<h3>Several pilots</h3>
+<p>Pilot setup opens with <strong>Choose pilot</strong> (up to 8 pilots). Tap a pilot to select them and open their pilot setup. The setup you already had is kept as “Pilot 1”.</p>
+<ul>
+  <li><strong>New pilot:</strong> type the name, then choose whether the setup starts with the default or as a copy of the selected pilot.</li>
+  <li><strong>Rename:</strong> applies to the selected pilot.</li>
+  <li><strong>Delete pilot:</strong> the selected pilot cannot be deleted. Choose another one first.</li>
+</ul>
+<p><strong>Important after changing pilot:</strong> the model keeps the previous pilot's switches until you open the <strong>Setup wizard</strong> on that model. The new pilot's setup is then written. Do this on every model you are going to fly, and check switches, motor and surfaces before launch. If the pilots use different channels, 0–5 must be run again at each change.</p>
 
 <h3>Setup wizard</h3>
 <div class="tablewrap">
 <table>
   <tr><th>Step</th><th>What you do</th></tr>
-  <tr><td><span class="step">P</span> Pilot setup</td><td>In the F3X.no menu (not in the wizard) and applies to all models. The wizard opens it by itself if no profile is saved. Pick the switch for each function by flipping it. Default: SE Thermal/Speed, SD motor on/off, SG motor power, SH trainer/test switch, RS camber, Throttle = butterfly, T3 aileron differential, T5 V-tail differential, S1 volume. Optional: vario on/off and extra channel on/off (CH8, −100 % off / +100 % on). “Channels” sets the channels. The scroll wheel always rests on Next/Save, so ENTER keeps the choice shown.</td></tr>
+  <tr><td><span class="step">P</span> Pilot setup</td><td>In the F3X.no menu (not in the wizard). Choose the pilot first; the selected pilot's setup applies to all models. The wizard opens it by itself if no profile is saved. Pick the switch for each function by flipping it. Default: SE Thermal/Speed, SD motor on/off, SG motor power, SH trainer/test switch, RS camber, Throttle = butterfly, T3 aileron differential, T5 V-tail differential, S1 volume. Optional: vario on/off and extra channel on/off (CH8, −100 % off / +100 % on). “Channels” sets the channels. The scroll wheel always rests on Next/Save, so ENTER keeps the choice shown.</td></tr>
   <tr><td><span class="step">0</span> Model config</td><td>2 or 4 wing servos, cross or V-tail, motor and which flight modes are used.</td></tr>
   <tr><td><span class="step">1</span> Servo direction</td><td>Hold the trainer/test switch (SH): all surfaces should go down, the rudder to the right. Press “Reverse” where it goes the wrong way.</td></tr>
   <tr><td><span class="step">2</span> Center</td><td>Set each surface neutral with S1/S2. Normal surfaces use PPM center (±500 µs). Flaps use subtrim, and above 100 % it continues in PPM center (up to approx. ±195 %), because the flap neutral can be far towards one end.</td></tr>

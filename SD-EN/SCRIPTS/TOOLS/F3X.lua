@@ -8,7 +8,7 @@ local toolName = "TNS|F3X.no|TNE"
 local APPS = {
   { "Flightscreen", "Timers, link and flight log", "/SCRIPTS/F3X/APPS/flyskjerm.lua" },
   { "Setup wizard", "New model or change setup", "/SCRIPTS/F3X/APPS/veiviser.lua" },
-  { "Pilot setup", "Switches and controls", "/SCRIPTS/F3X/APPS/pilot.lua", true },
+  { "Pilot setup", "Choose pilot, switches and controls", "/SCRIPTS/F3X/APPS/pilot.lua", true },
   { "Diagnostics", "Lua API test (empty test model)", "/SCRIPTS/F3X/APPS/diag.lua" },
 }
 

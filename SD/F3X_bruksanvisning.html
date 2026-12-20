@@ -122,15 +122,24 @@
 <table>
   <tr><td><strong>Flightscreen</strong></td><td>Skjermen under flyging: flytid, motortid, nedtelling etter motorkutt og link-kvalitet, med stemme og flylogg (under).</td></tr>
   <tr><td><strong>Oppsettveiviser</strong></td><td>Setter opp modellen steg for steg (under).</td></tr>
-  <tr><td><strong>Pilotoppsett</strong></td><td>Brytere og kanaler for piloten. Gjelder alle modellene.</td></tr>
+  <tr><td><strong>Pilotoppsett</strong></td><td>Velg pilot. Hver pilot har sine egne brytere og kanaler. Den valgte pilotens oppsett gjelder alle modellene.</td></tr>
   <tr><td><strong>Diagnose</strong></td><td>Tester radioens Lua-funksjoner. Kjør i en tom testmodell. Resultatet lagres i <code>SCRIPTS/F3X/DATA/diag.lua</code>.</td></tr>
 </table>
+
+<h3>Flere piloter</h3>
+<p>Pilotoppsett åpner med <strong>Velg pilot</strong> (opptil 8 piloter). Trykk på en pilot for å velge den og åpne pilotoppsettet dens. Oppsettet du hadde fra før, ligger som «Pilot 1».</p>
+<ul>
+  <li><strong>Ny pilot:</strong> skriv navnet, og velg om oppsettet skal starte med standard eller som en kopi av den valgte piloten.</li>
+  <li><strong>Endre navn:</strong> gjelder den valgte piloten.</li>
+  <li><strong>Slett pilot:</strong> den valgte piloten kan ikke slettes. Velg en annen først.</li>
+</ul>
+<p><strong>Viktig etter bytte av pilot:</strong> modellen beholder bryterne til forrige pilot til du åpner <strong>Oppsettveiviseren</strong> på modellen. Da skrives den nye pilotens oppsett inn. Gjør dette på hver modell som skal flys, og sjekk brytere, motor og ror før start. Har pilotene ulike kanaler, må 0–5 kjøres på nytt ved hvert bytte.</p>
 
 <h3>Oppsettveiviseren</h3>
 <div class="tablewrap">
 <table>
   <tr><th>Steg</th><th>Hva du gjør</th></tr>
-  <tr><td><span class="step">P</span> Pilotoppsett</td><td>Ligger i F3X.no-menyen (ikke i veiviseren) og gjelder alle modellene. Veiviseren åpner det selv hvis ingen profil er lagret. Velg bryter for hver funksjon ved å flippe den. Standard: SE Termikk/Speed, SD motor av/på, SG motorkraft, SH lære-/testbryter, RS camber, Throttle = butterfly, T3 aileron-differensial, T5 V-hale-differensial, S1 volum. Valgfritt: vario av/på og ekstra kanal av/på (CH8, −100 % av / +100 % på). «Kanaler» setter kanalene. Rullehjulet står alltid på Neste/Lagre, så ENTER beholder valget som vises.</td></tr>
+  <tr><td><span class="step">P</span> Pilotoppsett</td><td>Ligger i F3X.no-menyen (ikke i veiviseren). Velg pilot først; oppsettet til den valgte piloten gjelder alle modellene. Veiviseren åpner det selv hvis ingen profil er lagret. Velg bryter for hver funksjon ved å flippe den. Standard: SE Termikk/Speed, SD motor av/på, SG motorkraft, SH lære-/testbryter, RS camber, Throttle = butterfly, T3 aileron-differensial, T5 V-hale-differensial, S1 volum. Valgfritt: vario av/på og ekstra kanal av/på (CH8, −100 % av / +100 % på). «Kanaler» setter kanalene. Rullehjulet står alltid på Neste/Lagre, så ENTER beholder valget som vises.</td></tr>
   <tr><td><span class="step">0</span> Modell Config</td><td>2 eller 4 vingeservoer, kryss- eller V-hale, motor og hvilke flymoduser som brukes.</td></tr>
   <tr><td><span class="step">1</span> Servoretning</td><td>Hold lære-/testbryteren (SH) inne: alle ror skal gå ned, sideroret til høyre. Trykk «Reverser» der det går feil vei.</td></tr>
   <tr><td><span class="step">2</span> Senter</td><td>Still hvert ror nøytralt med S1/S2. Vanlige ror bruker PPM-senter (±500 µs). Flaps bruker subtrim, og over 100 % fortsetter det i PPM-senter (til ca. ±195 %), fordi flappens nøytral kan ligge langt ut mot den ene enden.</td></tr>

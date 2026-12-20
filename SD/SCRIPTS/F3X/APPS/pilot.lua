@@ -1,4 +1,5 @@
--- RM Pilotoppsett, startes fra F3X-verktøyet: steg P alene. Profilen gjelder alle modellene.
+-- RM Pilotoppsett, startes fra F3X-verktøyet: velg pilot, og steg P for
+-- piloten. Den valgte pilotens profil gjelder alle modellene.
 local toolName = "TNS|RM Pilotoppsett|TNE"
 
 local L
@@ -18,7 +19,7 @@ local function init()
   local STD = stdC()
   local P = pilotC()(L, STD)
   L.initControls()
-  L.push(P.startScreen(function() L.quit() end))
+  L.push(P.entryScreen(function() L.quit() end))
 end
 
 local function run(event, touchState)

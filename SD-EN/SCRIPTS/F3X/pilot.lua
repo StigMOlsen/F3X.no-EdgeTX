@@ -1,11 +1,13 @@
 -- Steg P: pilotoppsett. Piloten velger brytere ved å flippe dem (skisse K),
 -- og ser over og endrer valgene før profilen lagres (skisse K2).
--- Én pilotprofil per radio, lagret i /SCRIPTS/F3X/DATA/pilot.lua.
+-- Flere piloter per radio, hver med sitt eget oppsett: pilot 1 i /SCRIPTS/F3X/DATA/pilot.lua
+-- (som før), de andre i pilot2.lua .. pilot8.lua. Navnet ligger i profilen (p.name), og
+-- pilots.lua sier hvilken pilot som er valgt. Resten av programmet bruker bare P.load().
 
 return function(L, STD)
   local lcd = L.lcd   -- skalert på mindre skjermer (scale.lua)
   local P = {}
-  local FILE = "pilot.lua"
+  local MAX_PILOTS, NAME_MAX = 8, 12
   P.FUNCS = STD.funcs
 
   local function byKey(key)
@@ -14,8 +16,63 @@ return function(L, STD)
     end
   end
 
-  function P.load() return L.load(FILE) end
-  function P.save(p) return L.save(FILE, p) end
+  local function fileOf(i) return i == 1 and "pilot.lua" or ("pilot" .. i .. ".lua") end
+
+  -- Nummeret på den valgte piloten (1 når ingenting er valgt: radioer fra før flere piloter)
+  function P.active()
+    local t = L.load("pilots.lua")
+    local i = t and tonumber(t.active)
+    if not i or i < 1 or i > MAX_PILOTS then return 1 end
+    return i
+  end
+  function P.setActive(i)
+    if P.active() == i then return true end
+    return L.save("pilots.lua", { active = i })
+  end
+
+  -- Den valgte pilotens profil. Mangler filen, gis nil: aldri en annen pilots brytere.
+  function P.load() return L.load(fileOf(P.active())) end
+  function P.save(p) return L.save(fileOf(P.active()), p) end
+
+  function P.nameOf(i, p)
+    return (p and p.name and p.name ~= "") and p.name or ("Pilot " .. i)
+  end
+
+  -- Pilotene som er lagret: { { i = nummer, name = navn, prof = profil }, ... }
+  function P.list()
+    local t = {}
+    for i = 1, MAX_PILOTS do
+      local p = L.load(fileOf(i))
+      if p then t[#t + 1] = { i = i, name = P.nameOf(i, p), prof = p } end
+    end
+    return t
+  end
+
+  -- Lagrer en ny pilot på første ledige plass og velger den. Gir nummeret, eller nil.
+  function P.add(name, prof)
+    for i = 1, MAX_PILOTS do
+      if not L.load(fileOf(i)) then
+        local p = L.copy(prof)
+        p.name = name
+        if L.save(fileOf(i), p) and P.setActive(i) then return i end
+        return nil
+      end
+    end
+    return nil
+  end
+
+  function P.rename(i, name)
+    local p = L.load(fileOf(i))
+    if not p then return false end
+    p.name = name
+    return L.save(fileOf(i), p)
+  end
+
+  -- Den valgte piloten kan ikke slettes: da ville modellene stått uten pilotoppsett
+  function P.remove(i)
+    if i == P.active() then return false end
+    return L.save(fileOf(i), false)
+  end
 
   function P.defaults()
     local p = {}
@@ -514,11 +571,11 @@ return function(L, STD)
       end))
     end
 
-    function s:enter() s.saved = P.load() end
-    function s:resume() s.saved = P.load() end
+    function s:enter() s.saved = P.load(); s.name = P.nameOf(P.active(), s.saved) end
+    s.resume = s.enter
 
     function s:draw(list)
-      L.header("Pilot setup")
+      L.header("Pilot setup", s.saved and s.name or nil)
       local items = {}
       if s.saved then
         local p = P.complete(L.copy(s.saved))
@@ -552,6 +609,176 @@ return function(L, STD)
     end
 
     return s
+  end
+
+  ----------------------------------------------------------------------
+  -- Skjermtastatur for pilotnavnet. onDone(navn) kalles etter at skjermen er lukket.
+
+  local CHARS = "[%z\1-\127\192-\255][\128-\191]*"   -- ett tegn i UTF-8
+  local function chars(str)
+    local t = {}
+    for c in string.gmatch(str, CHARS) do t[#t + 1] = c end
+    return t
+  end
+  local LOWER = chars("abcdefghijklmnopqrstuvwxyzæøå-0123456789")
+  local UPPER = chars("ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ-0123456789")
+
+  function P.nameScreen(title, start, onDone)
+    local s = { t = chars(start or "") }
+
+    local function trimmed()
+      return (string.gsub(string.gsub(table.concat(s.t), "^ +", ""), " +$", ""))
+    end
+    local function put(c)
+      if #s.t < NAME_MAX then s.t[#s.t + 1] = c end
+    end
+
+    function s:draw(list)
+      L.header(title, #s.t .. " / " .. NAME_MAX)
+      lcd.drawFilledRectangle(20, 62, 760, 50, L.C.panel)
+      L.text(35, 70, table.concat(s.t) .. "_", MIDSIZE)
+      -- Stor bokstav først i hvert ord
+      local keys = (#s.t == 0 or s.t[#s.t] == " ") and UPPER or LOWER
+      for i, c in ipairs(keys) do
+        local col, row = (i - 1) % 10, math.floor((i - 1) / 10)
+        L.btn(list, 20 + col * 76, 124 + row * 70, 72, 62, c, function() put(c) end, { font = MIDSIZE })
+      end
+      L.btnRow(list, {
+        { "Cancel", function() L.pop() end },
+        { "Space", function() put(" ") end },
+        { "Erase", function() s.t[#s.t] = nil end, { enabled = #s.t > 0 } },
+        { "Save name", function()
+          local n = trimmed()
+          L.pop()
+          onDone(n)
+        end, { enabled = trimmed() ~= "" } },
+      })
+    end
+
+    return s
+  end
+
+  ----------------------------------------------------------------------
+  -- Ny pilot: navnet er skrevet, velg hva oppsettet skal starte med
+
+  function P.newScreen(name, onAdded)
+    local s = {}
+    local function add(prof)
+      local ok = P.add(name, prof)
+      L.pop()
+      if ok then onAdded() else L.toast("Could not save the profile", true) end
+    end
+
+    function s:draw(list)
+      L.header("New pilot", name)
+      local cur = P.load()
+      L.text(20, 70, "What should the pilot setup start with?", MIDSIZE)
+      L.text(20, 125, "Default: the switches and channels that come with F3X.no.")
+      if cur then L.text(20, 155, "Copy: the same setup as " .. P.nameOf(P.active(), cur) .. " has now.") end
+      L.text(20, 200, "Everything can be changed later without affecting the other pilots.", 0, L.C.dim)
+      local items = {
+        { "Cancel", function() L.pop() end },
+        { "Default", function() add(P.complete(P.defaults())) end },
+      }
+      if cur then items[#items + 1] = { "Copy", function() add(P.complete(L.copy(cur))) end } end
+      L.btnRow(list, items)
+    end
+
+    return s
+  end
+
+  ----------------------------------------------------------------------
+  -- Slett pilot: trykk på piloten, og bekreft
+
+  function P.deleteScreen()
+    local s = {}
+    function s:enter() s.list, s.act, s.sel = P.list(), P.active(), nil end
+
+    function s:draw(list)
+      L.header("Delete pilot", s.sel and s.sel.name or "tap a pilot")
+      if s.sel then
+        L.text(20, 70, "Delete " .. s.sel.name .. "?", MIDSIZE)
+        L.text(20, 120, "This pilot's setup will be lost. The models are not touched.")
+        L.btnRow(list, {
+          { "Cancel", function() s.sel = nil; s.focusSet = nil end, { default = true } },
+          { "Delete", function()
+            if P.remove(s.sel.i) then L.toast("Deleted: " .. s.sel.name)
+            else L.toast("Could not delete the pilot", true) end
+            L.pop()
+          end, { color = L.C.warn, primary = false } },
+        })
+        return
+      end
+      for k, e in ipairs(s.list) do
+        local col, row = (k - 1) % 2, math.floor((k - 1) / 2)
+        local isAct = e.i == s.act
+        L.btn(list, 20 + col * 385, 64 + row * 62, 375, 54, e.name,
+          not isAct and function() s.sel = e; s.focusSet = nil end or nil,
+          { left = true, right = isAct and "Selected" or nil })
+      end
+      L.text(20, 330, "The selected pilot cannot be deleted. Choose another pilot first.", SMLSIZE, L.C.dim)
+      L.btnRow(list, { { "Back", function() L.pop() end } })
+    end
+
+    return s
+  end
+
+  ----------------------------------------------------------------------
+  -- Pilotmenyen: velg pilot. Trykk på en pilot velger den og åpner pilotoppsettet dens.
+
+  function P.pilotScreen(onDone)
+    local s = {}
+    function s:enter() s.list, s.act = P.list(), P.active() end
+    s.resume = s.enter
+
+    local function open() L.push(P.startScreen(function()
+      L.pop()
+      if onDone then onDone() end
+    end)) end
+
+    local function choose(e)
+      if e.i ~= s.act then
+        if not P.setActive(e.i) then L.toast("Could not save the choice", true); return end
+        L.toast("Selected pilot: " .. e.name)
+      end
+      open()
+    end
+
+    function s:draw(list)
+      L.header("Choose pilot", "tap a pilot")
+      for k, e in ipairs(s.list) do
+        local col, row = (k - 1) % 2, math.floor((k - 1) / 2)
+        local isAct = e.i == s.act
+        L.btn(list, 20 + col * 385, 64 + row * 62, 375, 54, e.name, function() choose(e) end,
+          { left = true, right = isAct and "Selected" or nil, textColor = isAct and L.C.ok or nil, default = isAct })
+      end
+      L.text(20, 322, "Each pilot has their own pilot setup. It applies to all models.", SMLSIZE, L.C.dim)
+      L.text(20, 344, "Changed pilot? Open the Setup wizard on the model before you fly, to write the switches.",
+        SMLSIZE, L.C.act)
+      local cur
+      for _, e in ipairs(s.list) do if e.i == s.act then cur = e end end
+      L.btnRow(list, {
+        { "Back", function() L.pop() end },
+        { "Delete pilot", function() L.push(P.deleteScreen()) end, { enabled = #s.list > 1 } },
+        { "Rename", function()
+          L.push(P.nameScreen("Rename", cur.name, function(n)
+            if not P.rename(cur.i, n) then L.toast("Could not save the profile", true) end
+            s:enter()
+          end))
+        end, { enabled = cur ~= nil } },
+        { "New pilot", function()
+          L.push(P.nameScreen("New pilot - name", "", function(n) L.push(P.newScreen(n, open)) end))
+        end, { enabled = #s.list < MAX_PILOTS } },
+      })
+    end
+
+    return s
+  end
+
+  -- Inngangen: pilotmenyen, eller rett til oppsettet når ingen pilot er lagret ennå
+  function P.entryScreen(onDone)
+    if #P.list() == 0 then return P.startScreen(onDone) end
+    return P.pilotScreen(onDone)
   end
 
   return P

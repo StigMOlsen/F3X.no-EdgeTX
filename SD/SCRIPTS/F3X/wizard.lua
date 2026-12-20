@@ -164,7 +164,9 @@ return function(L, STD, P)
   -- utenfor veiviseren (F3X.no -> Pilotoppsett): skriv det på nytt
   function W.upgrade()
     local prof = loadProfile()
-    local ps = prof and L.ser(prof)
+    local sp = prof and L.copy(prof)
+    if sp then sp.name = nil end   -- nytt navn på piloten endrer ikke oppsettet
+    local ps = sp and L.ser(sp)
     local changed = ps and st.profSig and st.profSig ~= ps
     if ps and st.profSig ~= ps then st.profSig = ps; saveState() end
     if st.done.mix and (st.planVer ~= STD.planVersion or changed) and not W.locked() then
@@ -182,6 +184,7 @@ return function(L, STD, P)
     local function refresh()
       loadState()
       s.prof = loadProfile()
+      s.pilot = s.prof and s.prof.name   -- vises i overskriften når piloten har fått navn
       -- Har piloten endret kanalene, stemmer ikke oppsettet av modellen lenger
       if s.prof then
         local sig = P.channelSig(s.prof)
@@ -199,7 +202,7 @@ return function(L, STD, P)
     -- Pilotoppsettet ligger i F3X.no-menyen. Mangler profilen, åpnes det her først.
     function s:enter()
       refresh()
-      if not s.prof then s.autoWrite = true; L.push(P.startScreen(nil)) end
+      if not s.prof then s.autoWrite = true; L.push(P.entryScreen(nil)) end
     end
     function s:resume()
       refresh()
@@ -208,7 +211,7 @@ return function(L, STD, P)
 
     function s:draw(list)
       local info = model.getInfo()
-      L.header("Oppsettveiviser", info and info.name or "")
+      L.header("Oppsettveiviser", (info and info.name or "") .. (s.pilot and (" - " .. s.pilot) or ""))
       local cfg = st.cfg
       local ready = cfg ~= nil and s.prof ~= nil
       local motor = cfg and cfg.motor

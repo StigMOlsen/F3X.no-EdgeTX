@@ -438,6 +438,7 @@ function L.load(name)
   if ok and chunk then
     local ok2, t = pcall(chunk)
     if ok2 and type(t) == "table" then return t end
+    if ok2 and t == false then return nil end   -- slettet (Lua kan ikke fjerne filer sikkert på alle versjoner)
   end
   return readOld(name)
 end
