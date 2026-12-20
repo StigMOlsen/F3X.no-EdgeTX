@@ -5,7 +5,7 @@
 Lua tool for **RadioMaster radios with a colour screen** and EdgeTX 2.12, for example TX16S MK3 (800×480)
 TX16S MK2 (480×272) and GX15 (480×320, not yet tried on a radio). The screens adapt to the screen size. Radios with a black-and-white screen
 (Boxer, Zorro, Pocket, MT12, GX12, TX12 etc.) are not supported.
-Sets up a glider step by step: the pilot's switches and channels, servo direction, centre,
+Sets up a glider step by step: the pilot's switches, the model's channels, servo direction, centre,
 end points, rates, flight modes (Normal, Landing, Speed, Thermal, motor), butterfly/crow,
 camber, snap flap, aileron→rudder and aileron→flaps, with English voice call-outs.
 
@@ -35,7 +35,7 @@ camber, snap flap, aileron→rudder and aileron→flaps, with English voice call
 
 Start with a new, empty model. The wizard overwrites mixes on the channels it uses (CH1–9 and CH17–21).
 
-## Channels (default, can be changed in the pilot setup)
+## Channels (default, can be changed per model in step 0)
 
 | CH1 | CH2 | CH3 | CH4 | CH5 | CH6 | CH7 | CH8 |
 |---|---|---|---|---|---|---|---|

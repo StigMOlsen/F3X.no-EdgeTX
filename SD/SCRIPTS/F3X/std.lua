@@ -11,12 +11,12 @@ return {
                      -- 8: flysperre (L15-L18): farlige menyer sperret etter motorbryter på
 
   -- Kanalstandard, flyet sett bakfra (6d). V-hale bruker kanalene til Elev og Rud.
-  -- Piloten kan endre kanalene i pilotoppsettet (P.applyChannels skriver over ch).
+  -- Kanalene kan endres per modell i steg 0 (st.ch; P.applyChannels skriver over ch).
   -- aux: valgfri av/på-kanal (f.eks. VifFly2), bare i bruk når piloten har valgt en bryter.
   -- Tip-servoer (6 vingeservoer) er tatt ut 2026-10-28: ikke i bruk i oppsettet ennå.
   ch = { ailL = 1, flapL = 2, elev = 3, rud = 4, vL = 3, vR = 4, flapR = 5, ailR = 6,
          motor = 7, aux = 8 },
-  -- Rorene i kanaloppsettet (pilotoppsettet), i visningsrekkefølge
+  -- Rorene i kanaloppsettet (steg 0), i visningsrekkefølge
   chRoles = { { key = "ailL", label = "Ail V" }, { key = "flapL", label = "Flap V" },
               { key = "elev", label = "Elev / V-hale V" }, { key = "rud", label = "Rud / V-hale H" },
               { key = "flapR", label = "Flap H" }, { key = "ailR", label = "Ail H" },

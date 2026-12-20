@@ -5,7 +5,7 @@
 Lua-verktøy for **RadioMaster-radioer med fargeskjerm** og EdgeTX 2.12, for eksempel TX16S MK3 (800×480)
 TX16S MK2 (480×272) og GX15 (480×320, ikke prøvd på radio ennå). Skjermbildene tilpasser seg skjermstørrelsen. Radioer med svart-hvitt-skjerm
 (Boxer, Zorro, Pocket, MT12, GX12, TX12 o.l.) støttes ikke.
-Setter opp et seilfly steg for steg: pilotens brytere og kanaler, servoretning, senter,
+Setter opp et seilfly steg for steg: pilotens brytere, modellens kanaler, servoretning, senter,
 endepunkter, utslag, flymoduser (Normal, Landing, Speed, Termikk, motor), butterfly/crow,
 camber, kikkflapp, aileron→sideror og aileron→flaps, med norske stemmeutrop.
 
@@ -35,7 +35,7 @@ camber, kikkflapp, aileron→sideror og aileron→flaps, med norske stemmeutrop.
 
 Start med en ny, tom modell. Veiviseren skriver over mikser på kanalene den bruker (CH1–9 og CH17–21).
 
-## Kanaler (standard, kan endres i pilotoppsettet)
+## Kanaler (standard, kan endres per modell i steg 0)
 
 | CH1 | CH2 | CH3 | CH4 | CH5 | CH6 | CH7 | CH8 |
 |---|---|---|---|---|---|---|---|

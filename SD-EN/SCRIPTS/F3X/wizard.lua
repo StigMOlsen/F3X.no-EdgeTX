@@ -21,6 +21,14 @@ return function(L, STD, P)
     if st.done and st.done.mix and L.modelEmpty() then st = {} end
     st.done = st.done or {}
     if st.cfg and (st.cfg.wing or 0) > 4 then st.cfg.wing = 4 end   -- tip-servoer er tatt ut
+    -- Kanalene er låst til modellen, likt for alle pilotene
+    if not st.ch then
+      st.ch = P.channelsFromSig(st.chSig, st.auxCh)
+      local old = st.chSig ~= nil
+      st.chSig = nil
+      if old then L.save(key, st) end
+    end
+    P.applyChannels(st.ch)
   end
 
   local function saveState()
@@ -29,7 +37,7 @@ return function(L, STD, P)
 
   local function loadProfile()
     local p = P.load()
-    if p then P.complete(p); P.applyChannels(p) end
+    if p then P.complete(p) end
     return p
   end
 
@@ -185,17 +193,6 @@ return function(L, STD, P)
       loadState()
       s.prof = loadProfile()
       s.pilot = s.prof and s.prof.name   -- vises i overskriften når piloten har fått navn
-      -- Har piloten endret kanalene, stemmer ikke oppsettet av modellen lenger
-      if s.prof then
-        local sig = P.channelSig(s.prof)
-        -- Eldre signatur hadde tip-kanalene til slutt (CH8/9, tatt ut 2026-10-28): samme kanaler
-        if st.chSig and string.sub(st.chSig, 1, #sig + 1) == sig .. "," then st.chSig = sig end
-        if st.chSig and st.chSig ~= sig and next(st.done) then
-          st.done = {}
-          L.toast("Channels changed: run 0-5 again", true)
-        end
-        if st.chSig ~= sig then st.chSig = sig; saveState() end
-      end
       W.upgrade()
     end
 
@@ -294,6 +291,7 @@ return function(L, STD, P)
 
     function s:enter()
       s.cfg = L.copy(st.cfg or STD.cfg)
+      s.ch = L.copy(st.ch)
       if s.cfg.camberMode == nil then s.cfg.camberMode = STD.cfg.camberMode end
     end
 
@@ -309,12 +307,16 @@ return function(L, STD, P)
       if old and (old.wing ~= s.cfg.wing or old.tail ~= s.cfg.tail or old.motor ~= s.cfg.motor) then
         st.done = {}   -- nye kanaler: stegene må kjøres på nytt
       end
-      st.cfg = s.cfg
+      local moved = P.channelSig(s.ch) ~= P.channelSig(st.ch)
+      if moved then st.done = {} end
+      st.cfg, st.ch = s.cfg, s.ch
+      P.applyChannels(st.ch)
       saveState()
       for _, c in ipairs(W.channels(s.cfg, true)) do
         L.setOutput(c.ch - 1, { name = c.name })
       end
-      L.toast("Model config saved")
+      if moved then L.toast("Channels changed: run 0-5 again", true)
+      else L.toast("Model config saved") end
       L.pop()
     end
 
@@ -329,6 +331,7 @@ return function(L, STD, P)
       L.text(505, 310, "Tap a row to change it.", SMLSIZE, L.C.dim)
       L.btnRow(list, {
         { "Cancel", function() L.pop() end },
+        { "Channels", function() L.push(P.channelScreen(s.ch, function(ch) s.ch = ch end)) end },
         { "Save", store },
       })
     end

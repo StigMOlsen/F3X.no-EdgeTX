@@ -80,37 +80,59 @@ return function(L, STD)
     return p
   end
 
-  -- Kanalene til rorene fra std.lua (før piloten har endret noe)
+  -- Kanalene hører til modellen, ikke piloten (bestemt av Stig 2026-12-20): servoene står fast
+  -- i mottakeren. De lagres i fremdriften (st.ch) og endres i steg 0. Her er standarden.
   local CH_DEFAULT = {}
   for _, r in ipairs(STD.chRoles) do CH_DEFAULT[r.key] = STD.ch[r.key] end
   function P.channelDefaults() return L.copy(CH_DEFAULT) end
 
-  -- Gamle profiler mangler kanskje nye funksjoner eller kanaler: fyll inn standard
+  -- Gamle profiler mangler kanskje nye funksjoner: fyll inn standard. Kanaler i profilen
+  -- (til og med v2026-12-20) gjelder ikke lenger og tas ut.
   function P.complete(p)
     for _, f in ipairs(P.FUNCS) do
       if not p[f.key] then p[f.key] = L.copy(f.default or { none = true }) end
     end
-    p.ch = p.ch or {}
-    for k, v in pairs(CH_DEFAULT) do if not p.ch[k] then p.ch[k] = v end end
+    p.ch = nil
     return p
   end
 
-  -- Pilotens kanaler gjelder hele veiviseren: skriv dem inn i STD.ch.
+  -- Modellens kanaler gjelder hele veiviseren: skriv dem inn i STD.ch.
   -- V-hale bruker kanalene til Elev og Rud.
-  function P.applyChannels(p)
-    local m = (p and p.ch) or CH_DEFAULT
-    for k, v in pairs(CH_DEFAULT) do STD.ch[k] = m[k] or v end
+  function P.applyChannels(m)
+    for k, v in pairs(CH_DEFAULT) do STD.ch[k] = (m and m[k]) or v end
     STD.ch.vL, STD.ch.vR = STD.ch.elev, STD.ch.rud
   end
 
-  -- Kort tekst som endres når kanalene endres (for å se om modellen må settes opp på nytt)
-  function P.channelSig(p)
+  -- Kort tekst som endres når rorene flyttes. Ekstra av/på-kanal er ikke med: å flytte den
+  -- krever ikke steg 0-5 på nytt, bare ny skriving
+  function P.channelSig(m)
     local t = {}
-    -- Ekstra av/på-kanal er ikke med: å flytte den krever ikke steg 0-5 på nytt, bare ny skriving
     for _, r in ipairs(STD.chRoles) do
-      if r.key ~= "aux" then t[#t + 1] = (p.ch and p.ch[r.key]) or CH_DEFAULT[r.key] end
+      if r.key ~= "aux" then t[#t + 1] = m[r.key] or CH_DEFAULT[r.key] end
     end
     return table.concat(t, ",")
+  end
+
+  -- Modeller fra før kanalene lå i modellen: kanalene den sist var satt opp med (st.chSig),
+  -- uansett hva pilotene har. Uten st.chSig (ny modell): standard.
+  function P.channelsFromSig(sig, aux)
+    local m, used = P.channelDefaults(), {}
+    local n = {}
+    for x in string.gmatch(sig or "", "%d+") do n[#n + 1] = tonumber(x) end
+    local i = 0
+    for _, r in ipairs(STD.chRoles) do
+      if r.key ~= "aux" then
+        i = i + 1
+        m[r.key] = n[i] or m[r.key]
+        used[m[r.key]] = true
+      end
+    end
+    m.aux = aux or m.aux
+    for _ = 1, STD.chMax do
+      if not used[m.aux] then break end
+      m.aux = m.aux % STD.chMax + 1
+    end
+    return m
   end
 
   -- Ror som deler kanal (ingen kan dele)
@@ -419,17 +441,16 @@ return function(L, STD)
   end
 
   ----------------------------------------------------------------------
-  -- Kanaloppsett: hvilken kanal hvert ror og motoren går på. Trykk på en rad = neste
-  -- kanal (rundt til CH1 etter chMax). Ror som deler kanal vises rødt, og da kan
-  -- profilen ikke lagres.
+  -- Modellens kanaler (åpnes fra steg 0): hvilken kanal hvert ror og motoren går på. Trykk på
+  -- en rad = neste kanal (rundt til CH1 etter chMax). Ror som deler kanal vises rødt, og da
+  -- kan de ikke lagres. onDone(kanaler) kalles ved OK.
 
-  function P.channelScreen(prof)
+  function P.channelScreen(ch, onDone)
     local s = {}
-    P.complete(prof)
-    local work = L.copy(prof.ch)
+    local work = L.copy(ch)
 
     function s:draw(list)
-      L.header("Pilot setup - channels", "tap a row for the next channel")
+      L.header("0 - Channels", "tap a row for the next channel")
       local tmp = { ch = work }
       local clash = P.channelClash(tmp)
       local n = #STD.chRoles
@@ -445,12 +466,12 @@ return function(L, STD)
       if next(clash) then
         L.text(15, y, "Two surfaces share a channel (red). Change before saving.", SMLSIZE, L.C.warn)
       else
-        L.text(15, y, "Applies to all models. After a change: run the wizard (0-5) again.", SMLSIZE, L.C.dim)
+        L.text(15, y, "Applies to this model only, the same for all pilots. After a change: run 0-5 again.", SMLSIZE, L.C.dim)
       end
       L.btnRow(list, {
         { "Cancel", function() L.pop() end },
         { "Default", function() work = P.channelDefaults() end },
-        { "OK", function() prof.ch = L.copy(work); L.pop() end, { enabled = next(clash) == nil } },
+        { "OK", function() L.pop(); onDone(work) end, { enabled = next(clash) == nil } },
       })
     end
 
@@ -538,7 +559,6 @@ return function(L, STD)
       if w[1] then L.text(15, y + 22, "! " .. w[1], SMLSIZE, L.C.warn) end
       L.btnRow(list, {
         { "Cancel", function() L.pop() end },
-        { "Channels", function() L.push(P.channelScreen(prof)) end },
         { "Save profile", function()
           if P.save(prof) then
             L.toast("Pilot profile saved")
@@ -673,7 +693,7 @@ return function(L, STD)
       L.header("New pilot", name)
       local cur = P.load()
       L.text(20, 70, "What should the pilot setup start with?", MIDSIZE)
-      L.text(20, 125, "Default: the switches and channels that come with F3X.no.")
+      L.text(20, 125, "Default: the switches that come with F3X.no.")
       if cur then L.text(20, 155, "Copy: the same setup as " .. P.nameOf(P.active(), cur) .. " has now.") end
       L.text(20, 200, "Everything can be changed later without affecting the other pilots.", 0, L.C.dim)
       local items = {

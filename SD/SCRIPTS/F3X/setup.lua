@@ -795,7 +795,7 @@ return function(L, STD, W)
 
   -- Kanaler veiviseren eier: standardkanalene og de virtuelle
   -- Kanaler veiviseren eier: standardkanalene og de virtuelle, og kanalene den skrev til
-  -- sist (har piloten flyttet et ror, ryddes den gamle kanalen). Ekstra av/på-kanal eies bare
+  -- sist (er et ror flyttet, ryddes den gamle kanalen). Ekstra av/på-kanal eies bare
   -- når veiviseren skriver den, ellers står pilotens egne mikser der i fred.
   local function ownedChannels(st, p)
     local t = {}
@@ -850,7 +850,7 @@ return function(L, STD, W)
         if ok then written = written + 1 else fail("Mix " .. m.name .. " CH" .. ch .. ": " .. tostring(e)) end
       end
     end
-    -- Kanaler som piloten har flyttet et ror bort fra: navn og grenser tilbake til standard,
+    -- Kanaler som et ror er flyttet bort fra: navn og grenser tilbake til standard,
     -- så det ikke står to «Ail V» eller motorgrensene på en tom kanal
     local inUse = {}
     for k, ch in pairs(STD.ch) do if k ~= "aux" or p.mixes[ch] then inUse[ch] = true end end
