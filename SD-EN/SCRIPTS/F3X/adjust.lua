@@ -1059,6 +1059,7 @@ return function(L, STD, W, S)
       end
       if e == EVT_TOUCH_FIRST then
         s.drag, s.moved, s.held = 0, 0, inList
+        s.downX, s.downY = touch and touch.x, touch and touch.y   -- raden velges der fingeren traff
         s.onBar = inList and touch.x >= 20 + LW and #items > VIS
         if s.onBar then barTo(touch.y) end
         return inList and true or false
@@ -1067,7 +1068,9 @@ return function(L, STD, W, S)
         return true
       elseif e == EVT_TOUCH_SLIDE and s.held and touch and touch.slideY then
         s.drag = (s.drag or 0) + touch.slideY
-        s.moved = (s.moved or 0) + math.abs(touch.slideY)
+        -- Hvor langt fingeren er fra der den traff (ikke summen av små rykk mens den holdes i ro)
+        if touch.y and s.downY then s.moved = math.max(s.moved or 0, math.abs(touch.y - s.downY))
+        else s.moved = math.max(s.moved or 0, math.abs(s.drag)) end
         local rows = math.floor(math.abs(s.drag) / ROW)
         if rows > 0 then
           s.top = s.top + (s.drag < 0 and rows or -rows)   -- fingeren opp = lenger ned i listen
@@ -1076,10 +1079,12 @@ return function(L, STD, W, S)
         end
         return true
       elseif (e == EVT_TOUCH_TAP or e == EVT_TOUCH_BREAK) and s.held then
-        s.held = false   -- TAP og BREAK kan komme for samme trykk: bare den første teller
-        if (s.moved or 0) < 15 and inList and touch.x < 20 + LW then
+        -- TAP og BREAK kan komme for samme trykk, i begge rekkefølger og kanskje uten posisjon:
+        -- den første teller, og raden finnes fra der fingeren traff skjermen.
+        s.held = false
+        if (s.moved or 0) < 25 and not s.onBar and s.downX and s.downX < 20 + LW then
           local list = L.buttons(s)
-          local i = L.touchHit(list, touch.x, touch.y)
+          local i = L.touchHit(list, s.downX, s.downY)
           if i and list[i].enabled and not list[i].hidden then s.focus = i; list[i].fn() end
         end
         return true
