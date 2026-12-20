@@ -1013,26 +1013,96 @@ return function(L, STD, W, S)
     local function trimName(pf) return (pf and pf.trim) or "-" end
     local function open(it) return function() local x = it[2](); x.danger = it[4]; L.push(x) end end
 
+    -- Listen ruller: VIS rader om gangen med større skrift. Rullehjulet blar videre når det når
+    -- første eller siste synlige rad, og fingeren kan dra listen opp og ned.
+    local VIS, ROW, LW = 6, 56, 510
+    s.top = 0
+    local function enabled(i)
+      local it = items[i]
+      return (not it[3] or it[3](s.st, s.prof)) and not (W.locked() and it[4])
+    end
+    local function clampTop() s.top = math.max(0, math.min(#items - VIS, s.top)) end
+    local function show(i)   -- rull så rad i er synlig, og sett rullehjulet på den
+      if i <= s.top then s.top = i - 1 elseif i > s.top + VIS then s.top = i - VIS end
+      clampTop()
+      s.focus = i - s.top
+    end
+    local function nextItem(i, dir)
+      i = i + dir
+      while i >= 1 and i <= #items do
+        if enabled(i) then return i end
+        i = i + dir
+      end
+    end
+
+    function s:onEvent(e, touch)
+      local back = math.min(VIS, #items) + 1   -- Tilbake kommer etter de synlige radene
+      if e == EVT_VIRTUAL_NEXT or e == EVT_VIRTUAL_PREV then
+        local dir = e == EVT_VIRTUAL_NEXT and 1 or -1
+        local cur = (s.focus or back) < back and s.top + s.focus or nil
+        local j
+        if cur then j = nextItem(cur, dir)
+        else j = nextItem(dir == 1 and 0 or #items + 1, dir) end
+        if not j then return false end   -- forbi enden av listen: til Tilbake som før
+        if cur == nil and dir == 1 then s.top = 0 end
+        show(j)
+        return true
+      elseif e == EVT_TOUCH_SLIDE and touch and touch.x and touch.x < 20 + LW and touch.slideY then
+        s.drag = (s.drag or 0) + touch.slideY
+        local rows = math.floor(math.abs(s.drag) / ROW)
+        if rows > 0 then
+          s.top = s.top + (s.drag < 0 and rows or -rows)   -- fingeren opp = lenger ned i listen
+          s.drag = s.drag - (s.drag < 0 and -rows or rows) * ROW
+          clampTop()
+        end
+        return true
+      elseif e == EVT_TOUCH_BREAK or e == EVT_TOUCH_FIRST then
+        s.drag = 0
+      end
+      return false
+    end
+
+    -- Samme skrift på alle radene: stor hvis alle får plass, ellers vanlig
+    local font
+    local function itemFont()
+      if not font then
+        font = MIDSIZE
+        for _, it in ipairs(items) do
+          if L.textSize(it[1], MIDSIZE) > LW - 20 - L.ICON_W - 20 then font = 0 end
+        end
+      end
+      return font
+    end
+
     function s:draw(list)
       L.header("6 - Justering", fmName(currentFM()))
       local lock = W.locked()
-      for i, it in ipairs(items) do
-        local en = (not it[3] or it[3](s.st, s.prof)) and not (lock and it[4])
-        L.btn(list, 20, 56 + (i - 1) * 31, 500, 28, it[1], en and open(it) or nil, { left = true, icon = true })
+      clampTop()
+      for i = s.top + 1, math.min(#items, s.top + VIS) do
+        local it = items[i]
+        L.btn(list, 20, 56 + (i - s.top - 1) * ROW, LW, ROW - 8, it[1], enabled(i) and open(it) or nil,
+          { left = true, icon = true, font = itemFont() })
+      end
+      if #items > VIS then   -- rullefelt til høyre for listen
+        local h = VIS * ROW - 8
+        local bh = math.max(30, math.floor(h * VIS / #items))
+        local by = 56 + math.floor((h - bh) * s.top / (#items - VIS))
+        lcd.drawFilledRectangle(20 + LW + 4, 56, 6, h, L.C.off)
+        lcd.drawFilledRectangle(20 + LW + 4, by, 6, bh, L.C.act)
       end
       if lock then
-        L.text(540, 214, "Sperret etter motor:", SMLSIZE, L.C.warn)
-        L.text(540, 238, "motorbryter av og", SMLSIZE, L.C.warn)
-        L.text(540, 262, "stikkene i ro i 15 s.", SMLSIZE, L.C.warn)
+        L.text(550, 214, "Sperret etter motor:", SMLSIZE, L.C.warn)
+        L.text(550, 238, "motorbryter av og", SMLSIZE, L.C.warn)
+        L.text(550, 262, "stikkene i ro i 15 s.", SMLSIZE, L.C.warn)
       end
-      L.text(540, 62, "Differensial:", SMLSIZE, L.C.dim)
+      L.text(550, 62, "Differensial:", SMLSIZE, L.C.dim)
       local prof = s.prof or {}
-      L.text(540, 86, "Trim i lufta: Ail " .. trimName(prof.difftrim) .. " egen per FM,", SMLSIZE, L.C.dim)
+      L.text(550, 86, "Trim i lufta: Ail " .. trimName(prof.difftrim) .. " egen per FM,", SMLSIZE, L.C.dim)
       if s.st.cfg and s.st.cfg.tail == "V" then
-        L.text(540, 110, "V-hale " .. trimName(prof.vdifftrim) .. " lik i alle FM.", SMLSIZE, L.C.dim)
+        L.text(550, 110, "V-hale " .. trimName(prof.vdifftrim) .. " lik i alle FM.", SMLSIZE, L.C.dim)
       end
-      L.text(540, 150, "Per FM: bytt flymodus med", SMLSIZE, L.C.dim)
-      L.text(540, 174, "bryteren mens du justerer.", SMLSIZE, L.C.dim)
+      L.text(550, 150, "Per FM: bytt flymodus med", SMLSIZE, L.C.dim)
+      L.text(550, 174, "bryteren mens du justerer.", SMLSIZE, L.C.dim)
       L.btnRow(list, { { "Tilbake", function() L.pop() end } })
     end
 
