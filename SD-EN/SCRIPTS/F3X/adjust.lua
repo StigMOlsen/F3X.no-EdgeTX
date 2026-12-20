@@ -995,7 +995,7 @@ return function(L, STD, W, S)
     function s:enter()
       s.st = W.state()
       s.prof = W.profile() or {}
-      W.upgrade()
+      W.resumePending()
     end
 
     local function trimName(pf) return (pf and pf.trim) or "-" end
@@ -1287,7 +1287,7 @@ return function(L, STD, W, S)
           local _, bad = S.write(S.plan(s.st.cfg, W.profile(), s.st), s.st)
           W.saveState()
           L.toast(bad == 0 and "Alarms set" or "Write error, see step 5", bad ~= 0)
-        end, { enabled = s.st.done.mix == true } },
+        end, { enabled = s.st.done.mix == true and not W.stale() } },
       })
     end
 

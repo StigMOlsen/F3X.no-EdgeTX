@@ -625,7 +625,7 @@ return function(L, STD)
         L.text(20, 120, "You go through the functions one by one. For each one, flip")
         L.text(20, 148, "the switch, or turn the pot or slider, you want to use.")
         L.text(20, 176, "The suggestion is the standard setup. Press Next to keep it.")
-        L.text(20, 220, "The profile applies to all models on this radio.", 0, L.C.dim)
+        L.text(20, 220, "The profile is used when you write a model (step 5).", 0, L.C.dim)
         items = {
           { "Back", function() L.pop() end },
           { "Use default", function() L.push(P.overviewScreen(P.defaults(), done)) end },
@@ -779,8 +779,8 @@ return function(L, STD)
         L.btn(list, 20 + col * 385, 64 + row * 62, 375, 54, e.name, function() choose(e) end,
           { left = true, right = isAct and "Selected" or nil, textColor = isAct and L.C.ok or nil, default = isAct })
       end
-      L.text(20, 322, "Each pilot has their own pilot setup. It applies to all models.", SMLSIZE, L.C.dim)
-      L.text(20, 344, "Changed pilot? Open the Setup wizard on the model before you fly, to write the switches.",
+      L.text(20, 322, "Each pilot has their own pilot setup. Changing pilot does not change the models.", SMLSIZE, L.C.dim)
+      L.text(20, 344, "New pilot on a model: run Setup wizard -> 5 Write setup, and check all surfaces.",
         SMLSIZE, L.C.act)
       local cur
       for _, e in ipairs(s.list) do if e.i == s.act then cur = e end end

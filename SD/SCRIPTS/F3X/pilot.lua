@@ -625,7 +625,7 @@ return function(L, STD)
         L.text(20, 120, "Du går gjennom funksjonene en og en. For hver funksjon flipper du")
         L.text(20, 148, "bryteren, eller vrir potten eller skyveren, du vil bruke.")
         L.text(20, 176, "Forslaget er standardoppsettet. Trykk Neste for å beholde det.")
-        L.text(20, 220, "Profilen gjelder alle modellene på denne radioen.", 0, L.C.dim)
+        L.text(20, 220, "Profilen brukes når du skriver en modell (steg 5).", 0, L.C.dim)
         items = {
           { "Tilbake", function() L.pop() end },
           { "Bruk standard", function() L.push(P.overviewScreen(P.defaults(), done)) end },
@@ -779,8 +779,8 @@ return function(L, STD)
         L.btn(list, 20 + col * 385, 64 + row * 62, 375, 54, e.name, function() choose(e) end,
           { left = true, right = isAct and "Valgt" or nil, textColor = isAct and L.C.ok or nil, default = isAct })
       end
-      L.text(20, 322, "Hver pilot har sitt eget pilotoppsett. Det gjelder alle modellene.", SMLSIZE, L.C.dim)
-      L.text(20, 344, "Byttet pilot? Åpne Oppsettveiviseren på modellen før du flyr, så skrives bryterne inn.",
+      L.text(20, 322, "Hver pilot har sitt eget pilotoppsett. Modellene endres ikke av å bytte pilot.", SMLSIZE, L.C.dim)
+      L.text(20, 344, "Ny pilot på en modell: kjør Oppsettveiviser -> 5 Skriv oppsett, og sjekk alle rorene.",
         SMLSIZE, L.C.act)
       local cur
       for _, e in ipairs(s.list) do if e.i == s.act then cur = e end end

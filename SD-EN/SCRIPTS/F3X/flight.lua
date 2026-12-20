@@ -91,19 +91,6 @@ return function(L, STD)
     return string.format("/LOGS/F3X_%s_%04d-%02d-%02d.txt", n, d.year or 0, d.mon or 0, d.day or 0)
   end
 
-  -- Timerne skal ikke si tiden selv (minuttpip og nedtelling), ellers sies flytiden dobbelt:
-  -- EdgeTX teller opp og flyskjermen ned. Modeller skrevet før planVersion 4 har minuttpip på.
-  -- Hele timeren leses og skrives tilbake, så de andre feltene beholdes.
-  function F.silenceTimers()
-    for i = 0, 1 do
-      local ok, t = pcall(model.getTimer, i)
-      if ok and t and t.mode and t.mode ~= 0 and (t.minuteBeep or (t.countdownBeep or 0) ~= 0) then
-        t.minuteBeep, t.countdownBeep = false, 0
-        pcall(model.setTimer, i, t)
-      end
-    end
-  end
-
   local BAT_NAMES = { "VFAS", "Bat", "RxBt" }
 
   ----------------------------------------------------------------------
@@ -386,7 +373,6 @@ return function(L, STD)
   end
 
   function F.screen()
-    F.silenceTimers()
     local s = {}
     local cfg = loadCfg()
     local st = {}

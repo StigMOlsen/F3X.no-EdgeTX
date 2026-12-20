@@ -162,33 +162,54 @@ return function(L, STD, P)
   function W.locked() return L.flyLocked(STD.ls.flyLock) end
   L.lockCheck = W.locked
 
+  -- SIKKERHETSREGEL (Stig 2026-12-20): en modell som er satt opp, endres aldri av seg selv.
+  -- Ny skriptversjon eller endret/byttet pilotoppsett skriver IKKE modellen. Den flyr som før, og
+  -- stegene er sperret til brukeren selv velger 5 Skriv oppsett.
+
+  -- Pilotoppsettet modellen er skrevet med. Navnet og (gamle) kanaler i profilen teller ikke.
+  function W.profSig(prof)
+    if not prof then return nil end
+    local p = L.copy(prof)
+    p.name, p.ch = nil, nil
+    return L.ser(p)
+  end
+
+  -- Kalles av S.write når oppsettet er skrevet
+  function W.markWritten()
+    st.planVer, st.pending = STD.planVersion, nil
+    st.profSig = W.profSig(loadProfile())
+  end
+
+  -- nil = modellen er skrevet med denne versjonen og dette pilotoppsettet.
+  -- Ellers "broken" (et avbrutt steg, mikser kan mangle), "version" eller "pilot".
+  function W.stale()
+    if not st.done.mix then return nil end
+    if st.planVer == nil then return "broken" end
+    local why
+    if st.planVer ~= STD.planVersion then why = "version"
+    else
+      local old = st.profSig and string.gsub(st.profSig, '%["ch"%]=%b{},?', "")
+      if not old or old ~= W.profSig(loadProfile()) then why = "pilot" end
+    end
+    return why and st.pending and "broken" or why
+  end
+
+  -- Skriver bare videre på en modell som allerede er skrevet med samme versjon og pilotoppsett
   function W.autoWrite()
     local prof = loadProfile()
     if not (st.done.mix and st.cfg and prof and W.S) then return end
-    if W.locked() then st.planVer = nil; saveState(); return end   -- skrives etter landing
-    st.planVer = nil
+    if W.stale() then L.toast("Modellen er ikke endret. Kjør 5 for å skrive den.", true); return end
+    if W.locked() then st.pending = true; saveState(); return end   -- skrives etter landing
     local _, bad = W.S.write(W.S.plan(st.cfg, prof, st), st)
     saveState()
     if bad == 0 then L.toast("Oppsettet er skrevet")
     else L.toast("Feil ved skriving - kjør steg 5", true) end
   end
 
-  -- Oppsett skrevet med en eldre versjon av skriptene, eller pilotoppsettet er endret
-  -- utenfor veiviseren (F3X.no -> Pilotoppsett): skriv det på nytt
-  function W.upgrade()
-    local prof = loadProfile()
-    local sp = prof and L.copy(prof)
-    if sp then sp.name = nil end   -- nytt navn på piloten endrer ikke oppsettet
-    local ps = sp and L.ser(sp)
-    local changed = ps and st.profSig and st.profSig ~= ps
-    if ps and st.profSig ~= ps then st.profSig = ps; saveState() end
-    if st.done.mix and (st.planVer ~= STD.planVersion or changed) and not W.locked() then
-      W.autoWrite()
-      if st.planVer == STD.planVersion then
-        L.toast(changed and "Pilotoppsettet er endret: oppsettet er skrevet på nytt"
-          or "Ny versjon: oppsettet er skrevet på nytt")
-      end
-    end
+  -- Fullfører bare det brukeren selv har satt i gang: et steg som ble avbrutt (radioen slått av
+  -- mens veiviserens mikser var tatt ut), eller en endring som ventet på landing.
+  function W.resumePending()
+    if st.pending and not W.stale() and not W.locked() then W.autoWrite() end
   end
 
   function W.startScreen()
@@ -198,17 +219,20 @@ return function(L, STD, P)
       loadState()
       s.prof = loadProfile()
       s.pilot = s.prof and s.prof.name   -- vises i overskriften når piloten har fått navn
-      W.upgrade()
+      W.resumePending()
+      s.stale = W.stale()
     end
 
     -- Pilotoppsettet ligger i F3X.no-menyen. Mangler profilen, åpnes det her først.
     function s:enter()
       refresh()
-      if not s.prof then s.autoWrite = true; L.push(P.entryScreen(nil)) end
+      if not s.prof then L.push(P.entryScreen(nil)) end
     end
     function s:resume()
       refresh()
-      if s.autoWrite then s.autoWrite = false; W.autoWrite() end
+      -- Skriv bare når steget faktisk endret noe (Avbryt rører ikke modellen)
+      if s.before and s.before ~= L.ser(st) then W.autoWrite() end
+      s.before = nil
     end
 
     function s:draw(list)
@@ -222,7 +246,8 @@ return function(L, STD, P)
       -- Alle stegene unntatt 6 er farlige i lufta: sperret, og lukkes hvis sperren slår inn
       local function push(f, safe) return function() local x = f(); x.danger = not safe; L.push(x) end end
       -- Steg som endrer oppsettet: skriv automatisk når du kommer tilbake hit
-      local function pushW(f) return function() s.autoWrite = true; local x = f(); x.danger = true; L.push(x) end end
+      local function pushW(f) return function() s.before = L.ser(st); local x = f(); x.danger = true; L.push(x) end end
+      local old = s.stale   -- modellen er ikke skrevet med dette: bare 5 og 8 er åpne
       local rows = {
         { "0   Modell Config", cfg and "" or "ikke satt", pushW(W.configScreen), s.prof ~= nil },
         { "1   Servoretning", d.dir and "ferdig" or "-", pushW(W.dirScreen), ready },
@@ -240,6 +265,7 @@ return function(L, STD, P)
       local colW = math.floor((L.W - 50) / 2)
       for i, r in ipairs(rows) do
         local col, row = (i <= 5) and 0 or 1, (i - 1) % 5
+        if old and i ~= 7 and i ~= 10 then r[4] = false end
         L.btn(list, 20 + col * (colW + 10), 60 + row * 54, colW, 46, r[1], r[4] and (r[5] or not lock) and r[3] or nil,
           { left = true, right = r[2], icon = true })
       end
@@ -247,6 +273,11 @@ return function(L, STD, P)
       if lock then
         L.text(20, 366, L.LOCK_TEXT, SMLSIZE, L.C.warn)
         L.text(20, 388, "Bare 6 Justering er åpen (det som er trygt i lufta).", SMLSIZE, L.C.dim)
+      elseif old == "broken" then
+        L.text(20, 366, "Kjør 5 Skriv oppsett før du flyr.", SMLSIZE, L.C.warn)
+      elseif old then
+        L.text(20, 366, "Modellen er IKKE endret og virker som før. Vil du ta i bruk det nye,", SMLSIZE, L.C.text)
+        L.text(20, 388, "kjør 5: da skrives hele modellen på nytt. Sjekk alle rorene etterpå.", SMLSIZE, L.C.text)
       elseif s.prof then
         L.text(20, 366, "Justering: S1 = grov, S2 = fin justering. Sett begge i midten før hvert ror.",
           SMLSIZE, L.C.text)
@@ -254,6 +285,10 @@ return function(L, STD, P)
       end
       if not s.prof then
         L.text(20, 340, "Lagre pilotoppsettet først (F3X.no -> Pilotoppsett).", SMLSIZE, L.C.dim)
+      elseif old then
+        L.text(20, 340, old == "broken" and "Et steg ble avbrutt. Mikser kan mangle i modellen!"
+          or old == "version" and "Modellen er skrevet med en annen versjon av F3X.no."
+          or "Modellen er skrevet med et annet pilotoppsett enn det som er valgt nå.", SMLSIZE, L.C.warn)
       elseif not cfg then
         L.text(20, 340, "Sett flykonfigurasjonen (0) før de andre stegene.", SMLSIZE, L.C.dim)
       elseif not d.mix then
@@ -326,7 +361,15 @@ return function(L, STD, P)
         st.done = {}   -- nye kanaler: stegene må kjøres på nytt
       end
       -- Til eller fra flyvende vinge: utslag, camber og kalibrering fra den andre flytypen passer ikke
-      if old and (old.tail == "W") ~= (s.cfg.tail == "W") then st.rates, st.adj, st.cal = nil, nil, nil end
+      -- De legges til side, så ingenting går tapt ved bytte tilbake
+      if old and (old.tail == "W") ~= (s.cfg.tail == "W") then
+        local from, to = old.tail == "W" and "wing" or "tail", s.cfg.tail == "W" and "wing" or "tail"
+        st.kept = st.kept or {}
+        st.kept[from] = { rates = st.rates, adj = st.adj, cal = st.cal }
+        local k = st.kept[to] or {}
+        st.rates, st.adj, st.cal = k.rates, k.adj, k.cal
+        st.kept[to] = nil
+      end
       local moved = P.channelSig(s.ch) ~= P.channelSig(st.ch)
       if moved then st.done = {} end
       st.cfg, st.ch = s.cfg, s.ch
@@ -372,7 +415,7 @@ return function(L, STD, P)
   local function makeRoom(s, extra)
     local need = #s.chs + (extra or 0) - (STD.maxMixes - L.mixTotal())
     if need <= 0 or not st.done.mix then return end
-    st.planVer = nil
+    st.pending = true   -- slås radioen av nå, skrives miksene tilbake ved neste start
     saveState()
     s.freed = true
     for k = #s.chs, 1, -1 do

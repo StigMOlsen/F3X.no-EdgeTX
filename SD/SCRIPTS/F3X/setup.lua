@@ -902,7 +902,7 @@ return function(L, STD, W)
       L.setOutput(STD.ch.motor - 1, { min = V.motorMin, max = V.motorMax, ppmCenter = 0 })
     end
     rep[#rep + 1] = "Mikser: " .. written
-    if written > 0 then st.planVer = STD.planVersion end
+    if written > 0 then W.markWritten() end
 
     -- Logiske brytere (felt som utelates nullstilles av EdgeTX, så alle tas med)
     for _, i in pairs(LS) do
@@ -1062,6 +1062,7 @@ return function(L, STD, W)
       s.st = W.state()
       s.prof = W.profile()
       s.p = S.plan(s.st.cfg, s.prof, s.st)
+      s.old = W.stale() ~= nil
     end
 
     local function write()
@@ -1091,8 +1092,9 @@ return function(L, STD, W)
         L.text(20, math.max(y, 330), "Mikser på CH1-9 og CH17-24, L1-L13, spesialfunksjoner og", SMLSIZE, L.C.warn)
         L.text(20, math.max(y, 330) + 22, "timer 1-2 overskrives. Verdiene fra steg 4 og meny 6 beholdes.", SMLSIZE, L.C.warn)
         L.btnRow(list, {
-          { "Avbryt", function() L.pop() end },
-          { "Skriv oppsett", write },
+          -- Modell fra annen versjon/pilot: ENTER skal ikke skrive den ved et uhell
+          { "Avbryt", function() L.pop() end, { default = s.old } },
+          { "Skriv oppsett", write, { primary = not s.old } },
         })
       else
         L.text(20, y, s.bad == 0 and "Ferdig. Sjekk kanalmonitoren og flymodusene." or "Ferdig, med feil:", 0,
