@@ -236,7 +236,6 @@ return function(L, STD, P)
     local function refresh()
       loadState()
       s.prof = loadProfile()
-      s.pilot = s.prof and s.prof.name   -- vises i overskriften når piloten har fått navn
       W.resumePending()
       s.stale = W.stale()
     end
@@ -255,7 +254,7 @@ return function(L, STD, P)
 
     function s:draw(list)
       local info = model.getInfo()
-      L.header("Oppsettveiviser", (info and info.name or "") .. (s.pilot and (" - " .. s.pilot) or ""))
+      L.header("Oppsettveiviser", info and info.name or "")
       local cfg = st.cfg
       local ready = cfg ~= nil and s.prof ~= nil
       local motor = cfg and cfg.motor

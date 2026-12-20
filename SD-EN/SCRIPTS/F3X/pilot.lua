@@ -571,7 +571,7 @@ return function(L, STD)
 
     function s:draw(list)
       s.bars = {}
-      L.header("Pilot setup - overview", "tap a row to change it")
+      L.header("Pilot setup")
       local n = #P.FUNCS
       local half = math.ceil(n / 2)
       for i, f in ipairs(P.FUNCS) do
@@ -626,7 +626,7 @@ return function(L, STD)
     s.resume = s.enter
 
     function s:draw(list)
-      L.header("Pilot setup", s.saved and s.name or nil)
+      L.header("Pilot setup")
       local items = {}
       if s.saved then
         local p = P.complete(L.copy(s.saved))
@@ -687,7 +687,7 @@ return function(L, STD)
     end
 
     function s:draw(list)
-      L.header(title, #s.t .. " / " .. NAME_MAX)
+      L.header(title, #s.t .. " / " .. NAME_MAX, true)
       lcd.drawFilledRectangle(20, 62, 760, 50, L.C.panel)
       L.text(35, 70, table.concat(s.t) .. "_", MIDSIZE)
       -- Stor bokstav først i hvert ord
@@ -723,7 +723,7 @@ return function(L, STD)
     end
 
     function s:draw(list)
-      L.header("New pilot", name)
+      L.header("New pilot", name, true)
       local cur = P.load()
       L.text(20, 70, "What should the pilot setup start with?", MIDSIZE)
       L.text(20, 125, "From scratch: no functions are in use. You choose all the switches yourself.")
@@ -750,7 +750,7 @@ return function(L, STD)
     function s:enter() s.list, s.act, s.sel = P.list(), P.active(), nil end
 
     function s:draw(list)
-      L.header("Delete pilot", s.sel and s.sel.name or "tap a pilot")
+      L.header("Delete pilot", s.sel and s.sel.name or "tap a pilot", true)
       if s.sel then
         L.text(20, 70, "Delete " .. s.sel.name .. "?", MIDSIZE)
         L.text(20, 120, "This pilot's setup will be lost. The models are not touched.")

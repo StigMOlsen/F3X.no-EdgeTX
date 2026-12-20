@@ -134,6 +134,7 @@ local function run(event, touchState)
   if active then
     if active.run(event, touchState) ~= 0 then
       active = nil
+      L.pilotReset()
       collectgarbage()
     end
     return 0

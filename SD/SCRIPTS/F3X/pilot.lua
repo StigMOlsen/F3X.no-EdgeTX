@@ -571,7 +571,7 @@ return function(L, STD)
 
     function s:draw(list)
       s.bars = {}
-      L.header("Pilotoppsett - oversikt", "trykk på en rad for å endre")
+      L.header("Pilotoppsett")
       local n = #P.FUNCS
       local half = math.ceil(n / 2)
       for i, f in ipairs(P.FUNCS) do
@@ -626,7 +626,7 @@ return function(L, STD)
     s.resume = s.enter
 
     function s:draw(list)
-      L.header("Pilotoppsett", s.saved and s.name or nil)
+      L.header("Pilotoppsett")
       local items = {}
       if s.saved then
         local p = P.complete(L.copy(s.saved))
@@ -687,7 +687,7 @@ return function(L, STD)
     end
 
     function s:draw(list)
-      L.header(title, #s.t .. " / " .. NAME_MAX)
+      L.header(title, #s.t .. " / " .. NAME_MAX, true)
       lcd.drawFilledRectangle(20, 62, 760, 50, L.C.panel)
       L.text(35, 70, table.concat(s.t) .. "_", MIDSIZE)
       -- Stor bokstav først i hvert ord
@@ -723,7 +723,7 @@ return function(L, STD)
     end
 
     function s:draw(list)
-      L.header("Ny pilot", name)
+      L.header("Ny pilot", name, true)
       local cur = P.load()
       L.text(20, 70, "Hva skal pilotoppsettet starte med?", MIDSIZE)
       L.text(20, 125, "Fra grunnen av: ingen funksjoner er i bruk. Du velger alle bryterne selv.")
@@ -750,7 +750,7 @@ return function(L, STD)
     function s:enter() s.list, s.act, s.sel = P.list(), P.active(), nil end
 
     function s:draw(list)
-      L.header("Slett pilot", s.sel and s.sel.name or "trykk på en pilot")
+      L.header("Slett pilot", s.sel and s.sel.name or "trykk på en pilot", true)
       if s.sel then
         L.text(20, 70, "Slette " .. s.sel.name .. "?", MIDSIZE)
         L.text(20, 120, "Pilotoppsettet til denne piloten blir borte. Modellene røres ikke.")

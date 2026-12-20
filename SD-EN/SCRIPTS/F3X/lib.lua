@@ -407,6 +407,7 @@ end
 L.ser = ser
 
 function L.save(name, tbl)
+  if string.sub(name, 1, 5) == "pilot" then L.pilotReset() end
   local f = io.open(L.DATA .. name, "w")
   if not f then return false end
   io.write(f, "return " .. ser(tbl) .. "\n")
@@ -650,16 +651,44 @@ function L.txBatt(right)
   return bx - 8 - L.textSize(t, 0)
 end
 
-function L.header(title, sub)
+-- Navnet på den valgte piloten til topplinjen, nil uten pilotoppsett. Leses én gang, og på nytt
+-- når pilotoppsettet lagres eller hovedmenyen kommer tilbake (L.pilotReset).
+local pilotCache
+function L.pilotReset() pilotCache = nil end
+function L.pilotName()
+  if pilotCache == nil then
+    local t = L.load("pilots.lua")
+    local i = t and tonumber(t.active) or 1
+    local p = L.load(i > 1 and ("pilot" .. i .. ".lua") or "pilot.lua")
+    pilotCache = p and ((p.name and p.name ~= "") and p.name or ("Pilot " .. i)) or false
+  end
+  return pilotCache or nil
+end
+
+-- Pilotnavnet står rett til venstre for midten. noPilot: skjermer som gjelder en annen pilot
+function L.header(title, sub, noPilot)
   lcd.drawFilledRectangle(0, 0, L.W, 50, L.C.head)
   lcd.drawText(15, 7, title, MIDSIZE + L.C.headText)
   L.image("f3x_head.png", L.W - 12 - L.LOGO_W, 6)
   local bl = L.txBatt(L.W - 12 - L.LOGO_W - 28)
+  local right = bl < L.W - 40 - L.LOGO_W and bl - 24 or L.W - 26 - L.LOGO_W
+  local left = 15 + L.textSize(title, MIDSIZE)
+  local mid = math.floor(L.W / 2) - 10
+  local name = not noPilot and L.pilotName()
+  -- Får ikke teksten til høyre plass ved siden av navnet, vises bare teksten
+  if name and not (sub and L.textSize(sub, SMLSIZE) > right - 15 - mid) then
+    local room = mid - left - 15
+    local font = L.textSize(name, 0) <= room and 0 or SMLSIZE
+    local n = name
+    while #n > 1 and L.textSize(n, font) > room do n = string.gsub(string.sub(n, 1, -2), "[\192-\255]$", "") end
+    if #n > 2 or n == name then
+      left = mid
+      lcd.drawText(mid, font == 0 and 13 or 16, n, font + RIGHT + L.C.headText)
+    end
+  end
   if sub then
-    -- mindre skrift hvis teksten ellers når inn i tittelen
-    local right = bl < L.W - 40 - L.LOGO_W and bl - 24 or L.W - 26 - L.LOGO_W
-    local free = right - 30 - L.textSize(title, MIDSIZE)
-    if L.textSize(sub, 0) <= free then lcd.drawText(right, 13, sub, RIGHT + L.C.headText)
+    -- mindre skrift hvis teksten ellers når inn i tittelen eller navnet
+    if L.textSize(sub, 0) <= right - 15 - left then lcd.drawText(right, 13, sub, RIGHT + L.C.headText)
     else lcd.drawText(right, 16, sub, SMLSIZE + RIGHT + L.C.headText) end
   end
 end
