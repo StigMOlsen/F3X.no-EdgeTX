@@ -93,6 +93,43 @@ return function(L, STD)
   for _, r in ipairs(STD.chRoles) do CH_DEFAULT[r.key] = STD.ch[r.key] end
   function P.channelDefaults() return L.copy(CH_DEFAULT) end
 
+  -- Rorene i kanaloppsettet for disse kanalene: M-hale har høyre høyderor i tillegg
+  function P.chRoles(m)
+    if not (m and m.elevR) then return STD.chRoles end
+    local t = {}
+    for _, r in ipairs(STD.chRoles) do
+      t[#t + 1] = r
+      if r.key == "elev" then t[#t + 1] = STD.chElevR end
+    end
+    return t
+  end
+
+  -- Kanalene når halen byttes. Til M-hale: høyre høyderor får CH8 (eller første ledige), og
+  -- ekstra av/på flyttes hvis den sto der. Fra M-hale: tilbake til slik det var.
+  function P.tailChannels(ch, tail)
+    ch = L.copy(ch or CH_DEFAULT)
+    local function free(from, skipAux)
+      for i = 0, STD.chMax - 1 do
+        local c, ok = (from - 1 + i) % STD.chMax + 1, true
+        for _, r in ipairs(P.chRoles(ch)) do
+          if ch[r.key] == c and not (skipAux and r.key == "aux") then ok = false end
+        end
+        if ok then return c end
+      end
+    end
+    if tail == "M" and not ch.elevR then
+      local c = free(STD.chElevR.ch, true)
+      if c ~= STD.chElevR.ch then c = free(1, true) end   -- helst CH1-8 (ELRS 8ch)
+      ch.elevR = c
+      if ch.aux == c then ch.auxWas = c; ch.aux = free(STD.chElevR.ch + 1, true) end
+    elseif tail ~= "M" and ch.elevR then
+      ch.elevR = nil
+      if ch.auxWas and free(ch.auxWas, true) == ch.auxWas then ch.aux = ch.auxWas end
+      ch.auxWas = nil
+    end
+    return ch
+  end
+
   -- Gamle profiler mangler kanskje nye funksjoner: fyll inn standard. Kanaler i profilen
   -- (til og med v2026-12-20) gjelder ikke lenger og tas ut.
   function P.complete(p)
@@ -109,6 +146,9 @@ return function(L, STD)
     for k, v in pairs(CH_DEFAULT) do STD.ch[k] = (m and m[k]) or v end
     STD.ch.vL, STD.ch.vR = STD.ch.elev, STD.ch.rud
     STD.ch.rudL, STD.ch.rudR = STD.ch.elev, STD.ch.rud   -- flyvende vinge med to sideror
+    -- M-hale: bare når modellen har den (nil ellers, så CH8 aldri eies på andre fly)
+    STD.ch.elevR = m and m.elevR or nil
+    STD.ch.elevL = STD.ch.elevR and STD.ch.elev or nil
   end
 
   -- Kort tekst som endres når rorene flyttes. Ekstra av/på-kanal er ikke med: å flytte den
@@ -118,6 +158,7 @@ return function(L, STD)
     for _, r in ipairs(STD.chRoles) do
       if r.key ~= "aux" then t[#t + 1] = m[r.key] or CH_DEFAULT[r.key] end
     end
+    if m.elevR then t[#t + 1] = "M" .. m.elevR end
     return table.concat(t, ",")
   end
 
@@ -146,7 +187,7 @@ return function(L, STD)
   -- Ror som deler kanal (ingen kan dele)
   function P.channelClash(p)
     local seen, clash = {}, {}
-    for _, r in ipairs(STD.chRoles) do
+    for _, r in ipairs(P.chRoles(p.ch)) do
       local c = p.ch[r.key]
       if seen[c] then clash[r.key] = true; clash[seen[c]] = true else seen[c] = r.key end
     end
@@ -478,15 +519,17 @@ return function(L, STD)
       lab = { ailL = "Elevon L", ailR = "Elevon R", elev = "Rudder L", rud = cfg.rud == 2 and "Rudder R" or "Rudder" }
       off = { flapL = true, flapR = true, elev = cfg.rud ~= 2, rud = (cfg.rud or 0) == 0 }
     end
+    if cfg and cfg.tail == "M" then lab = { elev = "Elev L", rud = "Rudder" } end
     local work = L.copy(ch)
 
     function s:draw(list)
       L.header("0 - Channels", "tap a row for the next channel")
       local tmp = { ch = work }
       local clash = P.channelClash(tmp)
-      local n = #STD.chRoles
+      local rows = P.chRoles(work)
+      local n = #rows
       local half = math.ceil(n / 2)
-      for i, r in ipairs(STD.chRoles) do
+      for i, r in ipairs(rows) do
         local col = (i <= half) and 0 or 1
         local row = (i <= half) and (i - 1) or (i - 1 - half)
         L.btn(list, 10 + col * 395, 58 + row * 50, 385, 44, lab[r.key] or r.label, function()
@@ -499,9 +542,12 @@ return function(L, STD)
       else
         L.text(15, y, "Applies to this model only, the same for all pilots. After a change: run 0-5 again.", SMLSIZE, L.C.dim)
       end
+      if work.elevR then
+        L.text(15, y + 24, "ELRS in 8ch only sends CH1-8. Channels above CH8 need 12ch or 16ch.", SMLSIZE, L.C.dim)
+      end
       L.btnRow(list, {
         { "Cancel", function() L.pop() end },
-        { "Default", function() work = P.channelDefaults() end },
+        { "Default", function() work = P.tailChannels(P.channelDefaults(), cfg and cfg.tail) end },
         { "OK", function() L.pop(); onDone(work) end, { enabled = next(clash) == nil } },
       })
     end

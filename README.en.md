@@ -41,6 +41,8 @@ Start with a new, empty model. The wizard overwrites mixes on the channels it us
 |---|---|---|---|---|---|---|---|
 | Ail L | Flap L | Elev / V-tail L | Rud / V-tail R | Flap R | Ail R | Motor | Extra on/off (optional) |
 
+M-tail (Tail in step 0): left elevator on CH3, rudder on CH4 and right elevator on CH8. The elevators also work as ailerons. Extra on/off moves to CH9.
+
 Flying wing (Tail in step 0): elevons on CH1 and CH6, one rudder on CH4 or two on CH3 and CH4, motor on CH7.
 
 ## Flightscreen
@@ -57,7 +59,7 @@ saving, buttons 1–6 select channel 1–6. Hold SH during adjustments to centre
 
 ## Coming
 
-**M-tail** support is on its way, but not ready yet.
+**M-tail** is new and has not been flown yet. Please report anything that is wrong.
 
 ## Report errors
 

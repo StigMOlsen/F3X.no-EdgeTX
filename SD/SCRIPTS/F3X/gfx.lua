@@ -111,6 +111,7 @@ return function(L)
     489,118, 490,100, 494,87 }
   local STAB = {
     X = { { 500,582, 372,594, 372,626, 500,630 }, { 500,582, 628,594, 628,626, 500,630 } },
+    M = { { 500,582, 372,600, 372,630, 500,630 }, { 500,582, 628,600, 628,630, 500,630 } },
     V = { { 496,572, 350,612, 350,638, 496,628 }, { 504,572, 650,612, 650,638, 504,628 } },
   }
 
@@ -137,6 +138,11 @@ return function(L)
     X = {
       elev = { { 494,612.7, 372,614.5, 372,626, 494,630 }, { 506,612.7, 628,614.5, 628,626, 506,630 } },
       rud = { { 495,598, 505,598, 505,662, 495,662 } },
+    },
+    M = {
+      elevL = { { 494,612.7, 372,617, 372,630, 494,630 } },
+      elevR = { { 506,612.7, 628,617, 628,630, 506,630 } },
+      rud = { { 495,598, 505,598, 505,650, 495,650 } },
     },
     V = {
       vL = { { 496,606.7, 350,628.1, 350,638, 496,628 } },
@@ -167,6 +173,7 @@ return function(L)
     tipL = { 70, 274 }, tipR = { 930, 274 }, elev = { 380, 648 }, rud = { 560, 648 },
     vL = { 400, 650 }, vR = { 600, 650 },
   }
+  local LABEL_M = { elevL = { 390, 650 }, rud = { 500, 650 }, elevR = { 610, 650 } }
   local LABEL2 = { ailL = { 130, 290 }, ailR = { 870, 290 } }   -- 2 servoer: lengre ailerons
 
   local planeCache = {}
@@ -199,7 +206,7 @@ return function(L)
             if py > hy1 then hy1 = py end
           end
         end
-        local lp = (isW and W_LABEL[role]) or (cfg.wing == 2 and LABEL2[role]) or LABEL[role]
+        local lp = (isW and W_LABEL[role]) or (cfg.tail == "M" and LABEL_M[role]) or (cfg.wing == 2 and LABEL2[role]) or LABEL[role]
         t.lx, t.ly = floor(ox + lp[1] * sc), floor(oy + lp[2] * sc)
         -- Trykkflate: minst 44 px høy, så den er lett å treffe
         local cy = (hy0 + hy1) / 2

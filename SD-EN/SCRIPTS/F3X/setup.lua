@@ -17,6 +17,9 @@ return function(L, STD, W)
   local FUNCS = {
     ailL = { { "ail", -1 } }, ailR = { { "ail", 1 } }, tipL = { { "ail", -1 } }, tipR = { { "ail", 1 } },
     elev = { { "ele", -1 } }, rud = { { "rud", -1 } },
+    -- M-hale: halvdelene går sammen på høyderor og hver sin vei på balanseror, som elevons. Med
+    -- halvdelene vinklet ned drar balanseroret også nesa inn i svingen.
+    elevL = { { "ele", -1 }, { "ail", -1 } }, elevR = { { "ele", -1 }, { "ail", 1 } },
     vL = { { "ele", -1 }, { "rud", 1 } }, vR = { { "ele", -1 }, { "rud", -1 } },
     rudL = { { "rud", -1 } }, rudR = { { "rud", -1 } },
   }
@@ -39,7 +42,8 @@ return function(L, STD, W)
   end
   local function funcsOf(cfg, role) return (isWing(cfg) and ELEVON[role]) or FUNCS[role] or {} end
   local RUD_SIGN = { rud = -1, vL = 1, vR = -1, rudL = -1, rudR = -1 }
-  local ELEV = { elev = true, vL = true, vR = true }
+  local MTAIL = { elevL = true, elevR = true }
+  local ELEV = { elev = true, elevL = true, elevR = true, vL = true, vR = true }
   local SRC_NAMES = { ail = { "ail", "Ail", "AIL" }, ele = { "ele", "Ele", "ELE" }, rud = { "rud", "Rud", "RUD" } }
   local MIX_NAMES = { ail = "Ail", ele = "Ele", rud = "Rud" }
   local CURVE_NAMES = { flapL = "CFL", flapR = "CFR", ailL = "CAL", ailR = "CAR", tipL = "CTL", tipR = "CTR" }
@@ -64,6 +68,7 @@ return function(L, STD, W)
     { l = "flapL", r = "flapR", curve = "calFlapR", name = "KaF" },
     { l = "tipL", r = "tipR", curve = "calTipR", name = "KaT" },
     { l = "vL", r = "vR", curve = "calVR", name = "KaV" },
+    { l = "elevL", r = "elevR", curve = "calVR", name = "KaE" },   -- M-hale: samme kurve, aldri begge
   }
   S.CAL_X = { -75, -50, -25, 25, 50, 75 }
   S.CAL_MAX = 30   -- største rettelse i % per punkt
@@ -124,6 +129,7 @@ return function(L, STD, W)
     if isWing(cfg) and ELEVON[role] then return f == "ele" and V.elvnEle or V.elvnAil end
     local out = sign(role, f) * sd
     if WING_AIL[role] then return out < 0 and V.ailDown or 100 end
+    if MTAIL[role] then return f == "ele" and V.mtailEle or V.mtailAil end
     if role == "vL" or role == "vR" then return f == "ele" and V.vtailEle or V.vtailRud end
     return 100
   end
@@ -142,7 +148,7 @@ return function(L, STD, W)
         for _, sd in ipairs({ 1, -1 }) do
           local out = f[2] * sd
           local dir
-          if isWing(cfg) and ELEVON[c.role] then
+          if MTAIL[c.role] or (isWing(cfg) and ELEVON[c.role]) then
             dir = (f[1] == "ele" and "elevator " or "aileron ") .. (out < 0 and "down" or "up")
           elseif f[1] == "rud" and (c.role == "rud" or c.role == "rudL" or c.role == "rudR") then dir = out < 0 and "right" or "left"
           elseif f[1] == "rud" then dir = "rudder " .. (sd > 0 and "right" or "left")
@@ -159,10 +165,10 @@ return function(L, STD, W)
   ----------------------------------------------------------------------
   -- Standardverdier for justeringene (meny 6)
 
-  -- Elevons: summen av balanseror og høyderor når begge går samme vei (over 100 % = endestopp).
+  -- Elevons og M-hale: summen av balanseror og høyderor når begge går samme vei (over 100 % = endestopp).
   -- r er en rad fra rateEntries, v er verdien som stilles. nil for andre ror.
   function S.elevonSum(st, r, v)
-    if not (isWing(st.cfg) and ELEVON[r.role]) then return nil end
+    if not (MTAIL[r.role] or (isWing(st.cfg) and ELEVON[r.role])) then return nil end
     local other = r.f == "ail" and "ele" or "ail"
     return v + S.rate(st, r.role, other, r.sign * r.sd * sign(r.role, other))
   end
@@ -910,7 +916,8 @@ return function(L, STD, W)
     for _, ch in pairs(VCH) do t[ch] = true end
     local aux = st and st.auxCh
     for _, ch in ipairs((st and st.ownedCh) or {}) do
-      if ch ~= STD.ch.aux or aux == ch then t[ch] = true end
+      -- Høyre høyderor (M-hale) skrev veiviseren selv, også når kanalen nå er ekstra av/på igjen
+      if ch ~= STD.ch.aux or aux == ch or ch == st.elevRCh then t[ch] = true end
     end
     return t
   end
@@ -930,7 +937,8 @@ return function(L, STD, W)
       st.motStick = p.stick
     end
     local owned = ownedChannels(st, p)
-    local oldCh, oldAux = st.ownedCh or {}, st.auxCh
+    local oldCh, oldAux, oldER = st.ownedCh or {}, st.auxCh, st.elevRCh
+    st.elevRCh = STD.ch.elevR
     st.ownedCh = {}
     for k, ch in pairs(STD.ch) do
       if k ~= "aux" or p.mixes[ch] then st.ownedCh[#st.ownedCh + 1] = ch end
@@ -976,10 +984,25 @@ return function(L, STD, W)
         L.setOutput(ch - 1, { name = "", min = -1000, max = 1000, offset = 0, ppmCenter = 0, revert = 0 })
       end
     end
+    -- Fra M-hale: kanalen til høyre høyderor er ekstra av/på igjen, uten rorets grenser og kurve
+    if oldER and oldER ~= STD.ch.elevR and oldER == STD.ch.aux then
+      L.setOutput(oldER - 1, { name = "", min = -1000, max = 1000, offset = 0, ppmCenter = 0, revert = 0 })
+    end
     for _, c in ipairs(W.channels(st.cfg, true)) do L.setOutput(c.ch - 1, { name = c.name }) end
     for ch, name in pairs(p.outputs) do L.setOutput(ch - 1, { name = name }) end
     if st.auxCh then L.setOutput(st.auxCh - 1, { name = STD.names.aux }) end
     for _, cp in ipairs(S.calPairs(st.cfg)) do S.calOutput(st, cp) end
+    -- Bytte til eller fra M-hale: kurven for høyre haleror skal ikke bli hengende på en annen kanal
+    if STD.ch.elevR or oldER then
+      local keep = {}
+      for _, cp in ipairs(S.calPairs(st.cfg)) do keep[cp.r.ch] = true end
+      local function drop(ch)
+        local o = not keep[ch] and model.getOutput(ch - 1)
+        if o and o.curve == C.calVR then L.setOutput(ch - 1, { curve = -1 }) end
+      end
+      for _, c in ipairs(W.channels(st.cfg, false)) do drop(c.ch) end
+      if oldER then drop(oldER) end
+    end
     if st.cfg.motor then   -- motor av 1003 µs, full 1998 µs
       L.setOutput(STD.ch.motor - 1, { min = V.motorMin, max = V.motorMax, ppmCenter = 0 })
     end

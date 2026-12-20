@@ -41,6 +41,8 @@ Start med en ny, tom modell. Veiviseren skriver over mikser på kanalene den bru
 |---|---|---|---|---|---|---|---|
 | Ail V | Flap V | Elev / V-hale V | Rud / V-hale H | Flap H | Ail H | Motor | Ekstra av/på (valgfri) |
 
+M-hale (Hale i steg 0): venstre høyderor på CH3, sideror på CH4 og høyre høyderor på CH8. Høyderorene brukes også som balanseror. Ekstra av/på flyttes til CH9.
+
 Flyvende vinge (Hale i steg 0): elevons på CH1 og CH6, ett sideror på CH4 eller to på CH3 og CH4, motor på CH7.
 
 ## Flightscreen
@@ -57,7 +59,7 @@ lagre, knapp 1–6 henter kanal 1–6. Hold SH inne i justeringene for å sette 
 
 ## Kommer
 
-**M-tail** er på trappene, men ikke klar ennå.
+**M-hale** er ny og ikke prøvd i lufta ennå. Si fra om noe ikke stemmer.
 
 ## Meld fra om feil
 

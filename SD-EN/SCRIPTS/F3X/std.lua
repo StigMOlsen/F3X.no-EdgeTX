@@ -21,9 +21,14 @@ return {
               { key = "elev", label = "Elev / V-tail L" }, { key = "rud", label = "Rud / V-tail R" },
               { key = "flapR", label = "Flap R" }, { key = "ailR", label = "Ail R" },
               { key = "motor", label = "Motor" }, { key = "aux", label = "Extra on/off" } },
+  -- M-hale (Stig 2026-12-20): to høyderorshalvdeler vinklet ca. 15 grader ned, også brukt som
+  -- balanseror, og vanlig sideror. Venstre bruker kanalen til Elev. Høyre (elevR) finnes bare i
+  -- modellens kanaler når halen er «M»: ellers ville skriveren eid og tømt CH8 på andre fly.
+  -- ELRS i 8ch sender bare CH1-8, så høyre høyderor får CH8 og ekstra av/på flyttes til CH9.
+  chElevR = { ch = 8, key = "elevR", label = "Elev R" },
   chMax = 16,   -- høyeste kanal som kan velges (CH17-21 er virtuelle kanaler)
   names = { ailL = "Ail L", flapL = "Flap L", flapR = "Flap R", ailR = "Ail R",
-            elev = "Elev", rud = "Rud", vL = "V-L", vR = "V-R",
+            elev = "Elev", elevL = "Elev L", elevR = "Elev R", rud = "Rud", vL = "V-L", vR = "V-R",
             rudL = "Rud L", rudR = "Rud R",
             motor = "Motor", aux = "Extra", tipL = "Tip L", tipR = "Tip R" },
 
@@ -31,7 +36,7 @@ return {
   wingNames = { ailL = "Elvn L", ailR = "Elvn R" },
 
   -- Rekkefølge i senter og endepunkter (steg 2 og 3)
-  order = { "flapL", "flapR", "ailL", "ailR", "tipL", "tipR", "elev", "rud", "vL", "vR", "rudL", "rudR" },
+  order = { "flapL", "flapR", "ailL", "ailR", "tipL", "tipR", "elev", "elevL", "elevR", "rud", "vL", "vR", "rudL", "rudR" },
 
   -- Standard flykonfig (steg 0)
   -- camberMode: "split" = camber-kontrollen er bare Termikk-slider i Termikk og bare
@@ -100,6 +105,7 @@ return {
     crowFlap = 60, crowAil = 40,       -- % ved full crow
     vtailEle = 70, vtailRud = 50,      -- % V-hale-miks
     elvnAil = 50, elvnEle = 50,        -- % elevons: summen går aldri over 100 % som standard
+    mtailEle = 70, mtailAil = 30,      -- % M-hale: høyderor og balanseror på hver halvdel (sum 100)
     motorUp = 3, motorDown = 1,        -- tideler sekund, myk start/stopp (80 % ned fra 15/5, 2026-10-28)
     -- Motorkanalens endepunkter i 0,1 %: 100 % = 512 µs fra 1500, så -97,1 % = 1003 µs (motor av)
     -- og +97,3 % = 1998 µs (full). Settes ved ESC-kalibrering og hver gang oppsettet skrives.

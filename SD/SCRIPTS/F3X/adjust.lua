@@ -331,7 +331,7 @@ return function(L, STD, W, S)
       return list
     end
 
-    -- Elevons: balanseror og høyderor deler vandringen
+    -- Elevons og M-hale: balanseror og høyderor deler vandringen
     function def.info(s, e, x, y)
       local sum = S.elevonSum(s.st, e.rate, s.val)
       if not sum then return end
@@ -597,7 +597,8 @@ return function(L, STD, W, S)
 
     -- Rorets utslag per side for høyderorsstikka (V-hale: snittet av de to sidene)
     local function rate(sd)
-      local roles = s.st.cfg.tail == "V" and { "vL", "vR" } or { "elev" }
+      local tail = s.st.cfg.tail
+      local roles = tail == "V" and { "vL", "vR" } or tail == "M" and { "elevL", "elevR" } or { "elev" }
       local sum = 0
       for _, r in ipairs(roles) do sum = sum + S.rate(s.st, r, "ele", sd) end
       return sum / #roles
