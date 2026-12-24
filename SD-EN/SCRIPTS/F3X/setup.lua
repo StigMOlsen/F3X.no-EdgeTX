@@ -495,6 +495,102 @@ return function(L, STD, W)
     if not crowId and not isWing(cfg) and not stick and prof.crow and prof.crow.ctrl then err("Butterfly control not found. Crow and Landing left out.") end
     local camC = prof.camber and prof.camber.ctrl and L.ctrl(prof.camber.ctrl)
     local camId = camC and camC.id
+
+    -- Trener, ny måte (trainer.lua, t.mode = "take"): eleven flyr når elevsignalet er der og
+    -- lærerbryteren ikke står i lærerposisjon. Elevens brytere og skyvere (TR5-TR8) tar da over
+    -- for lærerens i de samme funksjonene. Motoren er alltid hos læreren.
+    local TRN = STD.trainer
+    local function trainerMod()
+      local T = W.T
+      if not T then
+        local c = loadScript("/SCRIPTS/F3X/trainer.lua")
+        T = c and c()(L, STD, W, S)
+        W.T = T
+      end
+      return T
+    end
+    local TS
+    do
+      local tr = st.trainer
+      if tr and tr.on and tr.mode == "take" then
+        local T = trainerMod()
+        local trn = L.swIndex("Trn")
+        local tsw = tr.ctrl and L.switchIndex(tr.ctrl, tr.pos)
+        local lsw = L.lsSwitch(LS.trainer)
+        if not (T and trn and tsw and lsw and FUNC_TRAINER) then
+          note("Student signal (Trn) or teacher switch not found: trainer left out.")
+          TS = { off = true }
+        else
+          p.ls[LS.trainer] = { func = LS_FUNC_AND, v1 = trn, v2 = -tsw, label = "Trener: elev flyr" }
+          TS = { sa = lsw, map = {}, ls = TRN.lsFirst, ch = 1, sw = {} }
+          -- Elevens brytere trenger L23-L42: ledige, eller skrevet her før
+          local free = st.trnLs
+          if not free then
+            free = true
+            for i = TRN.lsFirst, TRN.lsFirst + TRN.lsCount - 1 do
+              local ok, l = pcall(model.getLogicalSwitch, i)
+              if ok and l and l.func and l.func ~= (LS_FUNC_NONE or 0) then free = false end
+            end
+          end
+          if not free then
+            note("L" .. (TRN.lsFirst + 1) .. "-L" .. (TRN.lsFirst + TRN.lsCount) .. " are in use: the student gets only the sticks.")
+          else
+            for _, e in ipairs(T.extras(prof)) do
+              local id = T.trnSource(e.tr)
+              if e.ctrl == tr.ctrl then
+                note("The teacher switch " .. e.label .. " is also in the pilot setup: it stays with the teacher.")
+              elseif not id then
+                note("Not found: TR" .. e.tr .. ": " .. e.label .. " stays with the teacher.")
+              else
+                TS.map[e.ctrl] = { id = id, kind = e.kind, label = e.label, tr = e.tr }
+              end
+            end
+          end
+        end
+      end
+    end
+    -- Bryterposisjon for en funksjon: lærerens bryter, eller elevens når eleven flyr.
+    -- Tre logiske brytere per posisjon: lærer OG ikke elev, elev (TR-kanalen) OG elev, ELLER.
+    local function swFor(key, pos)
+      local s = key and L.switchIndex(key, pos)
+      local e = s and TS and TS.map and TS.map[key]
+      if not (e and e.kind == "sw") then return s end
+      local k = key .. pos
+      if TS.sw[k] then return TS.sw[k] end
+      if TS.ls + 2 > TRN.lsFirst + TRN.lsCount - 1 or (pos == 0 and not LS_FUNC_ANEG) then
+        note(e.label .. " " .. L.POS[pos] .. ": no room, stays with the teacher.")
+        return s
+      end
+      local a, b, c = TS.ls, TS.ls + 1, TS.ls + 2
+      TS.ls = TS.ls + 3
+      local name = e.label .. " " .. L.POS[pos]
+      p.ls[a] = { func = LS_FUNC_AND, v1 = s, v2 = -TS.sa, label = "Teacher: " .. name }
+      if pos == 1 then p.ls[b] = { func = LS_FUNC_VPOS, v1 = e.id, v2 = 50, ["and"] = TS.sa, label = "Student: " .. name }
+      elseif pos == -1 then p.ls[b] = { func = LS_FUNC_VNEG, v1 = e.id, v2 = -50, ["and"] = TS.sa, label = "Student: " .. name }
+      else p.ls[b] = { func = LS_FUNC_ANEG, v1 = e.id, v2 = 50, ["and"] = TS.sa, label = "Student: " .. name } end
+      p.ls[c] = { func = LS_FUNC_OR, v1 = L.lsSwitch(a), v2 = L.lsSwitch(b), label = name }
+      p.trnLs = true
+      TS.sw[k] = L.lsSwitch(c)
+      return TS.sw[k]
+    end
+    -- Skyver/pot for en funksjon: gjennom en virtuell kanal der elevens TR-kanal erstatter
+    -- lærerens mens eleven flyr
+    local function axisFor(key, id)
+      local e = id and key and TS and TS.map and TS.map[key]
+      if not (e and e.kind == "axis") then return id end
+      local ch = TRN.ch[TS.ch]
+      if not ch then note(e.label .. ": no room, stays with the teacher."); return id end
+      TS.ch = TS.ch + 1
+      add(ch, { name = "TrTch", source = id, weight = 100, carryTrim = false })
+      add(ch, { name = "TrStud", source = e.id, weight = 100, switch = TS.sa, multiplex = 2, carryTrim = false })
+      p.outputs[ch] = "Tr" .. e.label
+      p.trnCh = p.trnCh or {}
+      p.trnCh[ch] = true
+      return chSrc(ch)
+    end
+    -- Skyveren bare der den brukes (Termikk/Speed), så det ikke skrives mikser som ikke trengs
+    if not isWing(cfg) and (useFM[3] or useFM[4]) then camId = axisFor(prof.camber and prof.camber.ctrl, camId) end
+    crowId = axisFor(prof.crow and prof.crow.ctrl, crowId)
     -- Differensial-trim per funksjon: ail (T3) og rud (T5, bare V-hale)
     local trimIds = {}
     local function diffTrim(f, pf)
@@ -653,7 +749,7 @@ return function(L, STD, W)
           else p.ls[LS.landing] = { func = LS_FUNC_VNEG, v1 = crowId, v2 = e, label = "Landing: crow" } end
         end
       elseif la.ctrl and la.pos then
-        local s = L.switchIndex(la.ctrl, la.pos)
+        local s = swFor(la.ctrl, la.pos)
         if s then p.ls[LS.landing] = { func = LS_FUNC_OR, v1 = s, v2 = s, label = "Landing: switch" }
         else err("Landing switch not found.") end
       end
@@ -727,7 +823,7 @@ return function(L, STD, W)
     -- Ekstra av/på-kanal (f.eks. VifFly2): av (-100 %), på (+100 %) i valgt bryterposisjon
     local ax = prof.aux
     if ax and ax.ctrl and ax.pos and STD.ch.aux then
-      local s = L.switchIndex(ax.ctrl, ax.pos)
+      local s = swFor(ax.ctrl, ax.pos)
       if s then
         add(STD.ch.aux, { name = "AuxAv", source = MAX, weight = -100 })
         add(STD.ch.aux, { name = "AuxOn", source = MAX, weight = 100, switch = s, multiplex = 2 })
@@ -754,7 +850,7 @@ return function(L, STD, W)
         local s
         if f.fm == 1 then s = l1 else
           local pa = prof[f.key]
-          s = L.switchIndex(pa.ctrl, pa.pos)
+          s = swFor(pa.ctrl, pa.pos)
           -- Mens motoren går, skal motor-FM vinne: glidefly-FM bare når motoren står
           if s and motorOk and GUARD[f.fm] then
             p.ls[GUARD[f.fm]] = { func = LS_FUNC_AND, v1 = s, v2 = -l5, label = f.name .. " (motor off)" }
@@ -803,20 +899,27 @@ return function(L, STD, W)
     local volAt = #p.sfs
     local va = prof.vario
     if va and va.ctrl and va.pos then
-      local s = L.switchIndex(va.ctrl, va.pos)
+      local s = swFor(va.ctrl, va.pos)
       if s then sf({ switch = s, func = FUNC_VARIO, label = "Vario" }) end
     end
     if ON then sf({ switch = ON, func = FUNC_LOGS, value = V.logInterval, label = "Logging to SD" }) end
 
     -- Trener (trainer.lua): elev har stikkene mens lærerbryteren er på og elevsignalet er der
     local tr = st.trainer
-    if tr and tr.on then
-      local T = W.T
-      if not T then
-        local c = loadScript("/SCRIPTS/F3X/trainer.lua")
-        T = c and c()(L, STD, W, S)
-        W.T = T
+    if tr and tr.on and TS then
+      -- Ny måte: eleven flyr når signalet er der. Er Throttle motor, blir stikka hos læreren.
+      if not TS.off then
+        local t2 = tr
+        if stick and tr.sticks and tr.sticks.thr then
+          t2 = L.copy(tr)
+          t2.sticks = L.copy(tr.sticks)
+          t2.sticks.thr = false
+          note("Throttle runs the motor: it stays with the teacher.")
+        end
+        trainerMod().planSfs(t2, TS.sa, sf, note)
       end
+    elseif tr and tr.on then
+      local T = trainerMod()
       local tsw = tr.ctrl and L.switchIndex(tr.ctrl, tr.pos)
       local trn = L.swIndex("Trn")
       local lsw = sw(LS.trainer)
@@ -928,6 +1031,10 @@ return function(L, STD, W)
       if k ~= "aux" or (p and p.mixes[ch]) then t[ch] = true end
     end
     for _, ch in pairs(VCH) do t[ch] = true end
+    -- Trenerens skyvere (CH26-29): når de skrives nå eller ble skrevet før
+    for _, ch in ipairs(STD.trainer.ch) do
+      if (p and p.trnCh and p.trnCh[ch]) or (st and st.trnCh and st.trnCh[ch]) then t[ch] = true end
+    end
     local aux = st and st.auxCh
     for _, ch in ipairs((st and st.ownedCh) or {}) do
       -- Høyre høyderor (M-hale) skrev veiviseren selv, også når kanalen nå er ekstra av/på igjen
@@ -1005,6 +1112,10 @@ return function(L, STD, W)
     for _, c in ipairs(W.channels(st.cfg, true)) do L.setOutput(c.ch - 1, { name = c.name }) end
     for ch, name in pairs(p.outputs) do L.setOutput(ch - 1, { name = name }) end
     if st.auxCh then L.setOutput(st.auxCh - 1, { name = STD.names.aux }) end
+    for ch in pairs(st.trnCh or {}) do
+      if not (p.trnCh and p.trnCh[ch]) then L.setOutput(ch - 1, { name = "" }) end
+    end
+    st.trnCh = p.trnCh
     for _, cp in ipairs(S.calPairs(st.cfg)) do S.calOutput(st, cp) end
     -- Bytte til eller fra M-hale: kurven for høyre haleror skal ikke bli hengende på en annen kanal
     if STD.ch.elevR or oldER then
@@ -1033,6 +1144,18 @@ return function(L, STD, W)
       if i < STD.loudFirst or st.loud then ok, e = pcall(model.setLogicalSwitch, i, v) end
       if not ok then fail("L" .. (i + 1) .. ": " .. tostring(e)) end
     end
+    -- Trenerens brytere (L23-L42): bare på modeller der de skrives nå eller ble skrevet før
+    if p.trnLs or st.trnLs then
+      for i = STD.trainer.lsFirst, STD.trainer.lsFirst + STD.trainer.lsCount - 1 do
+        local t = p.ls[i]
+        local v = t and { func = t.func, v1 = t.v1, v2 = t.v2, v3 = t.v3 or 0, ["and"] = t["and"] or 0, delay = t.delay or 0,
+          duration = t.duration or 0 }
+          or { func = LS_FUNC_NONE or 0, v1 = 0, v2 = 0, v3 = 0, ["and"] = 0, delay = 0, duration = 0 }
+        local ok, e = pcall(model.setLogicalSwitch, i, v)
+        if not ok then fail("L" .. (i + 1) .. ": " .. tostring(e)) end
+      end
+    end
+    st.trnLs = p.trnLs or nil
     rep[#rep + 1] = "Logical switches: " .. count(p.ls)
 
     if model.setFlightMode then

@@ -203,6 +203,9 @@ return {
          -- Alarmer med full lyd (Stig 2026-12-20), bare på modeller med st.loud: telemetri mistet,
          -- hold etter signal/RX-spenning, lavt radiobatteri, «motor»-varselet i flyskjermen
          lostTele = 18, alarmHold = 19, txBat = 20, motorNag = 21 },
+  -- Trener der eleven flyr som standard (Stig 2026-12-24, trainer.lua): elevens brytere (TR5-TR8)
+  -- bruker L23-L42, elevens skyvere går gjennom CH26-29. Eies bare på modeller der dette er skrevet.
+  trainer = { lsFirst = 22, lsCount = 20, ch = { 26, 27, 28, 29 } },
   loudFirst = 18,   -- bryterne herfra røres ikke på modeller uten st.loud
   maxMixes = 64,
 }
