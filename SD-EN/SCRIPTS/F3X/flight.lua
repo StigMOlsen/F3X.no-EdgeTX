@@ -476,17 +476,21 @@ return function(L, STD)
       local fr = fTot - fe
       if st.fr and fr < st.fr and st.started then
         local k, v = F.flightCall(fr, fTot)
-        if fr == V.jingleSec then jingle() end
+        if fr == V.jingleSec and fr > V.countOnlySec then jingle() end
         if k then say(k, v) end
         if fr <= 0 and st.fr > 0 then log("Flight time " .. cfg.flightMin .. " min reached") end
       end
       st.fr = fr
+      -- De siste sekundene av flytiden har tellingen forrang: flyskjermen sier ingenting annet
+      -- (motortid, nedtelling etter motorkutt, «motor», tone), så tallene ikke kommer for sent.
+      -- Utrop fra modellens spesialfunksjoner (flymodus, motor av/på, vario, alarmer) kommer som før.
+      local quiet = st.started and fr >= 0 and fr <= V.countOnlySec
 
       -- Motortid
       local mr = stick and mTot or max(0, mTot - me)
       if st.mr and mr < st.mr then
         local k, v = F.motorCall(mr, mTot)
-        if k then say(k, v) end
+        if k and not quiet then say(k, v) end
         if mr == 0 then log("Motor time " .. mTot .. " s used up"); startCut() end
       end
       st.mr = mr
@@ -496,7 +500,7 @@ return function(L, STD)
         if not st.nagAt then log("Motor still on after motor time") end
         if not st.nagAt then st.nagAt = nagLoud(true) and now + 20 or now end   -- volumet rekker å gå opp først
         if now >= st.nagAt and (not st.overAt or now - st.overAt >= V.motorNagSec * 100) then
-          if playFile then playFile(V.motorNagFile) end
+          if playFile and not quiet then playFile(V.motorNagFile) end
           st.overAt = now
         end
       else
@@ -509,7 +513,7 @@ return function(L, STD)
         local cl = max(0, V.cutSec - floor((now - st.cutAt) / 100))
         if cl < st.cutLeft then   -- samme utrop som motortiden: hvert 5. sekund og de 7 siste
           local k, v = F.motorCall(cl, V.cutSec)
-          if k then say(k, v) end
+          if k and not quiet then say(k, v) end
         end
         st.cutLeft = cl
         local a = read(src.alt)
@@ -518,7 +522,7 @@ return function(L, STD)
           local t = V.cutSec .. " s after motor cut"
           if st.altWin then t = t .. string.format(": height %d m (max in the window)", floor(st.altWin + 0.5)) end
           log(t)
-          if playTone then playTone(1500, 300, 0) end
+          if playTone and not quiet then playTone(1500, 300, 0) end
           st.cutAt, st.altWin = nil, nil
         end
       end

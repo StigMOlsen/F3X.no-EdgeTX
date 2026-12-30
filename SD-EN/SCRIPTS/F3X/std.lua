@@ -149,6 +149,7 @@ return {
     motorSec = 30, motorChoices = { 30, 20, 40, 60 },
     cutSec = 10,
     jingleSec = 120,   -- trudelutt når det er 2 min igjen av flytiden
+    countOnlySec = 15, -- de siste 15 s av flytiden sier flyskjermen bare tellingen
     motorNagSec = 10, motorNagFile = "/SOUNDS/en/motor.wav",   -- «motor» til motoren er av etter motortiden
     -- Motorbatteri (ER8: RxBt fra spenningsledningen): over packMin V regnes det som en pakke,
     -- celletall = oppover(V / cellDetect). Oransje under cellLow, rød under cellWarn V per celle.
